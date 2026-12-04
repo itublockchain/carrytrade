@@ -35,7 +35,7 @@ contract SwapPool is ISwapPool, RegistryAuth, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 internal constant BPS = 10_000;
-    uint16 public constant MAX_FEE_BPS = 1_000;
+    uint16 public constant MAX_FEE_BPS = 1000;
 
     IPriceModule public immutable priceModule;
 
@@ -78,7 +78,7 @@ contract SwapPool is ISwapPool, RegistryAuth, ReentrancyGuard {
     }
 
     /// @inheritdoc ISwapPool
-    function addLiquidity(bytes32 id, uint256 baseIn, uint256 quoteIn) external onlyRole(Roles.OWNER) nonReentrant {
+    function addLiquidity(bytes32 id, uint256 baseIn, uint256 quoteIn) external nonReentrant onlyRole(Roles.OWNER) {
         Pool storage p = _pool(id);
         if (baseIn == 0 && quoteIn == 0) revert Errors.ZeroAmount();
         p.reserveBase += baseIn.toUint128();
@@ -91,8 +91,8 @@ contract SwapPool is ISwapPool, RegistryAuth, ReentrancyGuard {
     /// @inheritdoc ISwapPool
     function removeLiquidity(bytes32 id, uint256 baseOut, uint256 quoteOut)
         external
-        onlyRole(Roles.OWNER)
         nonReentrant
+        onlyRole(Roles.OWNER)
     {
         Pool storage p = _pool(id);
         if (baseOut == 0 && quoteOut == 0) revert Errors.ZeroAmount();

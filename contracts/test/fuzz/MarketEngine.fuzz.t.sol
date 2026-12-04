@@ -138,7 +138,7 @@ contract MarketEngineFuzzTest is BaseTest {
         (uint256 seized, uint256 repaid) = engine.liquidate(liraUsdc, alice, repayAssets, "");
 
         // never more than half the debt, never more than offered
-        assertLe(repaid, 6_500e18);
+        assertLe(repaid, 6500e18);
         assertLe(repaid, repayAssets);
         assertEq(wusdc.balanceOf(liquidator), repayAssets - repaid);
         assertEq(lira.balanceOf(liquidator), seized);
@@ -163,7 +163,7 @@ contract MarketEngineFuzzTest is BaseTest {
 
     /// The health factor on chain is the documented formula, for any position and price.
     function testFuzz_healthFactor_isTheFormula(uint256 collateral, uint256 debt, uint256 price) public {
-        collateral = bound(collateral, 1_000e18, 10_000_000e18);
+        collateral = bound(collateral, 1000e18, 10_000_000e18);
         price = bound(price, 0.015e18, 0.035e18);
         _setLiraPriceApprox(price);
         price = _liraPrice();

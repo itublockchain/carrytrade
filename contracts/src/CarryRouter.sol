@@ -247,8 +247,7 @@ contract CarryRouter is ICarryRouter, IFlashReceiver {
         if (pv.collateralValue > pv.debtValue) {
             pv.leverage = pv.collateralValue.mulDivDown(WAD, pv.collateralValue - pv.debtValue);
         }
-        pv.healthFactor =
-            pv.debtValue == 0 ? type(uint256).max : pv.collateralValue.mulDivDown(c.lltv, pv.debtValue);
+        pv.healthFactor = pv.debtValue == 0 ? type(uint256).max : pv.collateralValue.mulDivDown(c.lltv, pv.debtValue);
         if (pv.debtValue != 0 && pv.collateralOut != 0) {
             pv.liqPrice = (pv.debtValue * WAD).mulDivUp(WAD, pv.collateralOut * c.lltv);
         }

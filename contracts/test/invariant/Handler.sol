@@ -117,9 +117,8 @@ contract Handler is BaseTest {
     /// Value of one supply share, scaled up so that rounding does not hide a decrease.
     function _sharePrice(bytes32 id) internal view returns (uint256) {
         MarketState memory s = engine.state(id);
-        return (uint256(s.totalSupplyAssets) + SharesLib.VIRTUAL_ASSETS).mulDivDown(
-            1e36, uint256(s.totalSupplyShares) + SharesLib.VIRTUAL_SHARES
-        );
+        return (uint256(s.totalSupplyAssets) + SharesLib.VIRTUAL_ASSETS)
+        .mulDivDown(1e36, uint256(s.totalSupplyShares) + SharesLib.VIRTUAL_SHARES);
     }
 
     function _recordSharePrices() internal {
@@ -308,8 +307,7 @@ contract Handler is BaseTest {
         equity = bound(equity, 1e18, 50_000e18);
         leverage = bound(leverage, 1e18, 2.9e18);
         (uint256 priceDebt,) = _price(engine.config(id).debt);
-        OpenParams memory params =
-            _openParams(id, equity.mulDivDown(leverage - WAD, WAD).mulDivDown(WAD, priceDebt));
+        OpenParams memory params = _openParams(id, equity.mulDivDown(leverage - WAD, WAD).mulDivDown(WAD, priceDebt));
         vm.deal(who, who.balance + equity);
         vm.prank(who);
         try router.open{value: equity}(params) {

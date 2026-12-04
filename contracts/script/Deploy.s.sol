@@ -126,14 +126,11 @@ contract Deploy is Deployments {
     /// 5 and 6. Two interest curves, the engine and two markets. The dollar curve is the
     /// table of the technical design, the yen curve starts lower.
     function _markets(Deployment memory d, address deployer) internal {
-        d.rateModelUsd =
-            address(new RateModel(Curve({base: 0.02e18, slope1: 0.075e18, kink: 0.8e18, slope2: 1.6e18})));
-        d.rateModelJpy =
-            address(new RateModel(Curve({base: 0.005e18, slope1: 0.05e18, kink: 0.8e18, slope2: 1.6e18})));
+        d.rateModelUsd = address(new RateModel(Curve({base: 0.02e18, slope1: 0.075e18, kink: 0.8e18, slope2: 1.6e18})));
+        d.rateModelJpy = address(new RateModel(Curve({base: 0.005e18, slope1: 0.05e18, kink: 0.8e18, slope2: 1.6e18})));
 
-        MarketEngine engine = new MarketEngine(
-            PriceModule(d.priceModule), Registry(d.registry), vm.envOr("FEE_RECIPIENT", deployer)
-        );
+        MarketEngine engine =
+            new MarketEngine(PriceModule(d.priceModule), Registry(d.registry), vm.envOr("FEE_RECIPIENT", deployer));
         d.marketEngine = address(engine);
         d.marketLiraUsdc = engine.createMarket(_market(d.liraToken, d.wusdc, d.rateModelUsd, BORROW_CAP_USDC));
         d.marketLiraYen = engine.createMarket(_market(d.liraToken, d.yenToken, d.rateModelJpy, BORROW_CAP_YEN));

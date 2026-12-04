@@ -67,9 +67,9 @@ contract SwapPoolTest is BaseTest {
         vm.expectRevert(Errors.InvalidParams.selector);
         pool.createPool(address(real), address(real), 10, 50);
         vm.expectRevert(Errors.InvalidParams.selector);
-        pool.createPool(address(real), address(wusdc), 1_001, 50);
+        pool.createPool(address(real), address(wusdc), 1001, 50);
         vm.expectRevert(Errors.InvalidParams.selector);
-        pool.createPool(address(real), address(wusdc), 10, 1_001);
+        pool.createPool(address(real), address(wusdc), 10, 1001);
         vm.expectRevert(abi.encodeWithSelector(Errors.AssetNotListed.selector, stranger));
         pool.createPool(stranger, address(wusdc), 10, 50);
         vm.expectRevert(abi.encodeWithSelector(Errors.AssetNotListed.selector, stranger));
@@ -89,17 +89,17 @@ contract SwapPoolTest is BaseTest {
     // ---- liquidity
 
     function test_addLiquidity() public {
-        _mint(address(lira), admin, 1_000e18);
+        _mint(address(lira), admin, 1000e18);
         _mintWusdc(admin, 25e18);
         Pool memory before = pool.pools(liraPool);
 
         vm.expectEmit(address(pool));
-        emit Events.LiquidityAdded(liraPool, 1_000e18, 25e18);
+        emit Events.LiquidityAdded(liraPool, 1000e18, 25e18);
         vm.prank(admin);
-        pool.addLiquidity(liraPool, 1_000e18, 25e18);
+        pool.addLiquidity(liraPool, 1000e18, 25e18);
 
         Pool memory p = pool.pools(liraPool);
-        assertEq(p.reserveBase, before.reserveBase + 1_000e18);
+        assertEq(p.reserveBase, before.reserveBase + 1000e18);
         assertEq(p.reserveQuote, before.reserveQuote + 25e18);
         assertEq(lira.balanceOf(address(pool)), p.reserveBase);
     }
@@ -107,12 +107,12 @@ contract SwapPoolTest is BaseTest {
     function test_removeLiquidity() public {
         Pool memory before = pool.pools(liraPool);
         vm.expectEmit(address(pool));
-        emit Events.LiquidityRemoved(liraPool, 1_000e18, 0);
+        emit Events.LiquidityRemoved(liraPool, 1000e18, 0);
         vm.prank(admin);
-        pool.removeLiquidity(liraPool, 1_000e18, 0);
+        pool.removeLiquidity(liraPool, 1000e18, 0);
 
-        assertEq(pool.pools(liraPool).reserveBase, before.reserveBase - 1_000e18);
-        assertEq(lira.balanceOf(admin), 1_000e18);
+        assertEq(pool.pools(liraPool).reserveBase, before.reserveBase - 1000e18);
+        assertEq(lira.balanceOf(admin), 1000e18);
     }
 
     /// In the demo the liquidity is the team's own.
@@ -146,21 +146,21 @@ contract SwapPoolTest is BaseTest {
 
     /// 1,000 WUSDC at 0.025 dollar per token with a 0.10% fee: 39,960 tokens.
     function test_swap_quoteToBase() public {
-        _mintWusdc(alice, 1_000e18);
+        _mintWusdc(alice, 1000e18);
         _approvePool(alice);
         Pool memory before = pool.pools(liraPool);
-        assertEq(pool.quote(liraPool, address(wusdc), 1_000e18), 39_960e18);
+        assertEq(pool.quote(liraPool, address(wusdc), 1000e18), 39_960e18);
 
         vm.expectEmit(address(pool));
-        emit Events.Swap(liraPool, address(wusdc), 1_000e18, 39_960e18, bob);
+        emit Events.Swap(liraPool, address(wusdc), 1000e18, 39_960e18, bob);
         vm.prank(alice);
-        uint256 out = pool.swapExactIn(liraPool, address(wusdc), 1_000e18, 39_960e18, bob);
+        uint256 out = pool.swapExactIn(liraPool, address(wusdc), 1000e18, 39_960e18, bob);
 
         assertEq(out, 39_960e18);
         assertEq(lira.balanceOf(bob), 39_960e18);
         assertEq(wusdc.balanceOf(alice), 0);
         Pool memory p = pool.pools(liraPool);
-        assertEq(p.reserveQuote, before.reserveQuote + 1_000e18);
+        assertEq(p.reserveQuote, before.reserveQuote + 1000e18);
         assertEq(p.reserveBase, before.reserveBase - 39_960e18);
     }
 
@@ -196,31 +196,31 @@ contract SwapPoolTest is BaseTest {
     /// Off-hours the fee is 0.50%, the price is less reliable.
     function test_swap_offHoursFee() public {
         _setFxSource(FxSource.OffHours);
-        assertEq(pool.quote(liraPool, address(wusdc), 1_000e18), 39_800e18);
+        assertEq(pool.quote(liraPool, address(wusdc), 1000e18), 39_800e18);
         assertEq(pool.quote(liraPool, address(lira), 40_000e18), 995e18);
-        assertEq(pool.quote(yenPool, address(wusdc), 64e18), 9_950e18);
+        assertEq(pool.quote(yenPool, address(wusdc), 64e18), 9950e18);
     }
 
     function test_swap_slippage() public {
-        _mintWusdc(alice, 1_000e18);
+        _mintWusdc(alice, 1000e18);
         _approvePool(alice);
         vm.prank(alice);
         vm.expectRevert(Errors.Slippage.selector);
-        pool.swapExactIn(liraPool, address(wusdc), 1_000e18, 39_960e18 + 1, alice);
+        pool.swapExactIn(liraPool, address(wusdc), 1000e18, 39_960e18 + 1, alice);
     }
 
     function test_swap_insufficientLiquidity() public {
         vm.prank(admin);
         pool.removeLiquidity(liraPool, 100_000_000e18 - 39_959e18, 0);
-        _mintWusdc(alice, 1_000e18);
+        _mintWusdc(alice, 1000e18);
         _approvePool(alice);
         vm.prank(alice);
         vm.expectRevert(Errors.InsufficientLiquidity.selector);
-        pool.swapExactIn(liraPool, address(wusdc), 1_000e18, 0, alice);
+        pool.swapExactIn(liraPool, address(wusdc), 1000e18, 0, alice);
     }
 
     function test_swap_guards() public {
-        _mintWusdc(alice, 1_000e18);
+        _mintWusdc(alice, 1000e18);
         _approvePool(alice);
         vm.startPrank(alice);
         vm.expectRevert(Errors.ZeroAmount.selector);
@@ -235,12 +235,12 @@ contract SwapPoolTest is BaseTest {
     }
 
     function test_swap_needsAFreshPrice() public {
-        _mintWusdc(alice, 1_000e18);
+        _mintWusdc(alice, 1000e18);
         _approvePool(alice);
         skip(11 minutes);
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(Errors.StalePrice.selector, address(lira)));
-        pool.swapExactIn(liraPool, address(wusdc), 1_000e18, 0, alice);
+        pool.swapExactIn(liraPool, address(wusdc), 1000e18, 0, alice);
     }
 
     function test_pause_stopsSwapsNotWithdrawals() public {
@@ -249,11 +249,11 @@ contract SwapPoolTest is BaseTest {
         vm.prank(guardian);
         pool.setPaused(liraPool, true);
 
-        _mintWusdc(alice, 1_000e18);
+        _mintWusdc(alice, 1000e18);
         _approvePool(alice);
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(Errors.PoolPaused.selector, liraPool));
-        pool.swapExactIn(liraPool, address(wusdc), 1_000e18, 0, alice);
+        pool.swapExactIn(liraPool, address(wusdc), 1000e18, 0, alice);
 
         vm.prank(admin);
         pool.removeLiquidity(liraPool, 1e18, 1e18);
@@ -268,14 +268,14 @@ contract SwapPoolTest is BaseTest {
         vm.prank(admin);
         pool.setPaused(liraPool, false);
         vm.prank(alice);
-        pool.swapExactIn(liraPool, address(wusdc), 1_000e18, 0, alice);
+        pool.swapExactIn(liraPool, address(wusdc), 1000e18, 0, alice);
     }
 
     // ---- exact output
 
     function test_quoteExactOut_isTheInverseOfQuote() public view {
         uint256 amountIn = pool.quoteExactOut(liraPool, address(lira), 39_960e18);
-        assertEq(amountIn, 1_000e18);
+        assertEq(amountIn, 1000e18);
         assertGe(pool.quote(liraPool, address(wusdc), amountIn), 39_960e18);
 
         amountIn = pool.quoteExactOut(liraPool, address(wusdc), 999e18);
@@ -323,21 +323,21 @@ contract SwapPoolTest is BaseTest {
         pool.addLiquidity(id, 1_000_000e18, 0);
         vm.stopPrank();
 
-        _mintWusdc(alice, 2_000e18);
+        _mintWusdc(alice, 2000e18);
         _approvePool(alice);
 
         // buying: the receiver has to be listed
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(Errors.NotAllowed.selector, alice));
-        pool.swapExactIn(id, address(wusdc), 1_000e18, 0, alice);
+        pool.swapExactIn(id, address(wusdc), 1000e18, 0, alice);
 
         vm.prank(issuer);
         list.setAllowed(alice, true);
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(Errors.NotAllowed.selector, bob));
-        pool.swapExactIn(id, address(wusdc), 1_000e18, 0, bob);
+        pool.swapExactIn(id, address(wusdc), 1000e18, 0, bob);
         vm.prank(alice);
-        uint256 out = pool.swapExactIn(id, address(wusdc), 1_000e18, 0, alice);
+        uint256 out = pool.swapExactIn(id, address(wusdc), 1000e18, 0, alice);
 
         // selling: the seller has to be listed, the receiver of the dollars does not
         vm.prank(alice);

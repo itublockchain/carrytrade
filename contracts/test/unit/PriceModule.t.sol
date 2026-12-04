@@ -328,7 +328,10 @@ contract PriceModuleJumpTest is BaseTest {
     }
 
     function _fx(uint128 value) internal view returns (bytes memory) {
-        return _payload(Update({feedId: FX_TRY, value: value, timestamp: uint40(block.timestamp), source: FxSource.Market}));
+        return
+            _payload(
+                Update({feedId: FX_TRY, value: value, timestamp: uint40(block.timestamp), source: FxSource.Market})
+            );
     }
 
     function setUp() public override {
@@ -356,8 +359,10 @@ contract PriceModuleJumpTest is BaseTest {
     /// One bad entry rejects the whole payload, nothing is half applied.
     function test_update_oneBadEntryRejectsThePayload() public {
         Update[] memory updates = new Update[](2);
-        updates[0] = Update({feedId: FX_JPY, value: 0.0065e18, timestamp: uint40(block.timestamp), source: FxSource.Market});
-        updates[1] = Update({feedId: FX_TRY, value: 0.03e18, timestamp: uint40(block.timestamp), source: FxSource.Market});
+        updates[0] =
+            Update({feedId: FX_JPY, value: 0.0065e18, timestamp: uint40(block.timestamp), source: FxSource.Market});
+        updates[1] =
+            Update({feedId: FX_TRY, value: 0.03e18, timestamp: uint40(block.timestamp), source: FxSource.Market});
         vm.expectRevert(abi.encodeWithSelector(Errors.JumpTooLarge.selector, FX_TRY));
         priceModule.update(_payload(updates));
         assertEq(priceModule.latest(FX_JPY).value, FX_JPY_0);
@@ -368,7 +373,9 @@ contract PriceModuleJumpTest is BaseTest {
         vm.prank(admin);
         priceModule.setFeeds(bob, _feeds(0, feedId));
         priceModule.update(
-            _payload(Update({feedId: feedId, value: 0.18e18, timestamp: uint40(block.timestamp), source: FxSource.Market}))
+            _payload(
+                Update({feedId: feedId, value: 0.18e18, timestamp: uint40(block.timestamp), source: FxSource.Market})
+            )
         );
         (uint256 price,) = priceModule.getPrice(bob);
         assertEq(price, 0.18e18);

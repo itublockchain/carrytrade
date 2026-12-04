@@ -302,7 +302,7 @@ contract MarketEngineTest is BaseTest {
         _openAlice();
         _approveEngine(alice);
         _setLiraPrice(0.01725e18);
-        _fundLiquidator(5_000e18);
+        _fundLiquidator(5000e18);
         vm.prank(guardian);
         engine.setPaused(liraUsdc, true);
 
@@ -312,12 +312,12 @@ contract MarketEngineTest is BaseTest {
 
         // liquidation: open
         vm.prank(liquidator);
-        engine.liquidate(liraUsdc, alice, 1_000e18, "");
+        engine.liquidate(liraUsdc, alice, 1000e18, "");
         // repay: open
         vm.prank(alice);
         engine.repay(liraUsdc, 1e27, alice);
         // adding collateral: open
-        _supplyCollateral(liraUsdc, alice, 1_000e18);
+        _supplyCollateral(liraUsdc, alice, 1000e18);
         // lenders leaving: open
         vm.prank(lender);
         engine.withdraw(liraUsdc, 1e27, lender, lender);
@@ -365,30 +365,30 @@ contract MarketEngineTest is BaseTest {
     // =========================================================================
 
     function test_supply() public {
-        _mintWusdc(bob, 1_000e18);
+        _mintWusdc(bob, 1000e18);
         _approveEngine(bob);
         MarketState memory before = engine.state(liraUsdc);
 
         vm.expectEmit(address(engine));
-        emit Events.Supply(liraUsdc, bob, bob, 1_000e18, 1_000e24);
+        emit Events.Supply(liraUsdc, bob, bob, 1000e18, 1000e24);
         vm.prank(bob);
-        uint256 shares = engine.supply(liraUsdc, 1_000e18, bob);
+        uint256 shares = engine.supply(liraUsdc, 1000e18, bob);
 
-        assertEq(shares, 1_000e24);
+        assertEq(shares, 1000e24);
         assertEq(engine.position(liraUsdc, bob).supplyShares, shares);
         MarketState memory s = engine.state(liraUsdc);
-        assertEq(s.totalSupplyAssets, before.totalSupplyAssets + 1_000e18);
+        assertEq(s.totalSupplyAssets, before.totalSupplyAssets + 1000e18);
         assertEq(s.totalSupplyShares, before.totalSupplyShares + shares);
         assertEq(wusdc.balanceOf(bob), 0);
-        assertEq(engine.supplyBalance(liraUsdc, bob), 1_000e18);
+        assertEq(engine.supplyBalance(liraUsdc, bob), 1000e18);
     }
 
     function test_supply_onBehalfOfSomeoneElse() public {
-        _mintWusdc(bob, 1_000e18);
+        _mintWusdc(bob, 1000e18);
         _approveEngine(bob);
         vm.prank(bob);
-        engine.supply(liraUsdc, 1_000e18, alice);
-        assertEq(engine.position(liraUsdc, alice).supplyShares, 1_000e24);
+        engine.supply(liraUsdc, 1000e18, alice);
+        assertEq(engine.position(liraUsdc, alice).supplyShares, 1000e24);
         assertEq(engine.position(liraUsdc, bob).supplyShares, 0);
     }
 
@@ -637,14 +637,14 @@ contract MarketEngineTest is BaseTest {
         _openAlice();
         _approveEngine(alice);
         vm.expectEmit(address(engine));
-        emit Events.Repay(liraUsdc, alice, alice, 4_000e18, 4_000e24);
+        emit Events.Repay(liraUsdc, alice, alice, 4000e18, 4000e24);
         vm.prank(alice);
-        uint256 assets = engine.repay(liraUsdc, 4_000e24, alice);
+        uint256 assets = engine.repay(liraUsdc, 4000e24, alice);
 
-        assertEq(assets, 4_000e18);
-        assertEq(engine.borrowBalance(liraUsdc, alice), 6_000e18);
-        assertEq(wusdc.balanceOf(alice), 6_000e18);
-        assertEq(engine.state(liraUsdc).totalBorrowAssets, 6_000e18);
+        assertEq(assets, 4000e18);
+        assertEq(engine.borrowBalance(liraUsdc, alice), 6000e18);
+        assertEq(wusdc.balanceOf(alice), 6000e18);
+        assertEq(engine.state(liraUsdc).totalBorrowAssets, 6000e18);
     }
 
     function test_repay_everythingWithMax() public {
@@ -666,11 +666,11 @@ contract MarketEngineTest is BaseTest {
 
     function test_repay_anyoneCanRepayForAnyone() public {
         _openAlice();
-        _mintWusdc(bob, 1_000e18);
+        _mintWusdc(bob, 1000e18);
         _approveEngine(bob);
         vm.prank(bob);
-        engine.repay(liraUsdc, 1_000e24, alice);
-        assertEq(engine.borrowBalance(liraUsdc, alice), 9_000e18);
+        engine.repay(liraUsdc, 1000e24, alice);
+        assertEq(engine.borrowBalance(liraUsdc, alice), 9000e18);
         assertEq(wusdc.balanceOf(bob), 0);
     }
 
@@ -691,7 +691,7 @@ contract MarketEngineTest is BaseTest {
         skip(73 days); // a fifth of a year
 
         uint256 interest = uint256(500_000e18) * 0.0575e18 / 1e18 / 5;
-        assertEq(interest, 5_750e18);
+        assertEq(interest, 5750e18);
         vm.expectEmit(false, false, false, false, address(engine));
         emit Events.Accrue(liraUsdc, 0, 0, 0);
         engine.accrue(liraUsdc);
@@ -782,26 +782,26 @@ contract MarketEngineTest is BaseTest {
 
     function test_liquidate_healthyPositionCannotBeLiquidated() public {
         _openAlice();
-        _fundLiquidator(5_000e18);
+        _fundLiquidator(5000e18);
         vm.prank(liquidator);
         vm.expectRevert(Errors.Healthy.selector);
-        engine.liquidate(liraUsdc, alice, 5_000e18, "");
+        engine.liquidate(liraUsdc, alice, 5000e18, "");
     }
 
     function test_liquidate_emitsAndMovesTokens() public {
         _openAlice();
         _setLiraPrice(0.01725e18);
-        _fundLiquidator(5_000e18);
+        _fundLiquidator(5000e18);
 
         vm.expectEmit(address(engine));
-        emit Events.Liquidate(liraUsdc, liquidator, alice, 5_000e18, 313_043_478_260_869_565_217_390);
+        emit Events.Liquidate(liraUsdc, liquidator, alice, 5000e18, 313_043_478_260_869_565_217_390);
         vm.prank(liquidator);
-        (uint256 seized, uint256 repaid) = engine.liquidate(liraUsdc, alice, 5_000e18, "");
+        (uint256 seized, uint256 repaid) = engine.liquidate(liraUsdc, alice, 5000e18, "");
 
-        assertEq(repaid, 5_000e18);
+        assertEq(repaid, 5000e18);
         assertEq(lira.balanceOf(liquidator), seized);
         assertEq(wusdc.balanceOf(liquidator), 0);
-        assertEq(engine.state(liraUsdc).totalBorrowAssets, 5_000e18);
+        assertEq(engine.state(liraUsdc).totalBorrowAssets, 5000e18);
         assertEq(engine.state(liraUsdc).totalCollateral, 800_000e18 - seized);
     }
 
@@ -809,16 +809,16 @@ contract MarketEngineTest is BaseTest {
     function test_liquidate_needsAFreshPrice() public {
         _openAlice();
         _setLiraPrice(0.01725e18);
-        _fundLiquidator(5_000e18);
+        _fundLiquidator(5000e18);
         skip(11 minutes);
 
         vm.prank(liquidator);
         vm.expectRevert(abi.encodeWithSelector(Errors.StalePrice.selector, address(lira)));
-        engine.liquidate(liraUsdc, alice, 5_000e18, "");
+        engine.liquidate(liraUsdc, alice, 5000e18, "");
 
         bytes memory payload = _pricePayload();
         vm.prank(liquidator);
-        (, uint256 repaid) = engine.liquidate(liraUsdc, alice, 5_000e18, payload);
+        (, uint256 repaid) = engine.liquidate(liraUsdc, alice, 5000e18, payload);
         assertGt(repaid, 0);
     }
 
@@ -826,13 +826,13 @@ contract MarketEngineTest is BaseTest {
     function test_liquidate_usesThePriceInThePayload() public {
         _openAlice();
         _setLiraPrice(0.01725e18);
-        _fundLiquidator(5_000e18);
+        _fundLiquidator(5000e18);
 
         fxTry = FX_TRY_0;
         bytes memory recovered = _pricePayload();
         vm.prank(liquidator);
         vm.expectRevert(Errors.Healthy.selector);
-        engine.liquidate(liraUsdc, alice, 5_000e18, recovered);
+        engine.liquidate(liraUsdc, alice, 5000e18, recovered);
     }
 
     /// Collateral worth less than the debt: everything is seized, the repayment shrinks
@@ -843,7 +843,7 @@ contract MarketEngineTest is BaseTest {
         _openAlice();
         _setLiraPrice(0.0125e18); // 10,000 dollar
         _setLiraPrice(0.00625e18); // 5,000 dollar against 10,000 of debt
-        _fundLiquidator(5_000e18);
+        _fundLiquidator(5000e18);
 
         uint256 yenClaimBefore = engine.supplyBalance(liraYen, bob);
         // 800,000 tokens x 0.00625 / 1.08 = 4,629.63 dollar buys all the collateral
@@ -855,7 +855,7 @@ contract MarketEngineTest is BaseTest {
         vm.expectEmit(address(engine));
         emit Events.BadDebt(liraUsdc, alice, expectedBadDebt);
         vm.prank(liquidator);
-        (uint256 seized, uint256 repaid) = engine.liquidate(liraUsdc, alice, 5_000e18, "");
+        (uint256 seized, uint256 repaid) = engine.liquidate(liraUsdc, alice, 5000e18, "");
 
         assertEq(seized, 800_000e18);
         assertEq(repaid, expectedRepaid);
@@ -890,7 +890,7 @@ contract MarketEngineTest is BaseTest {
 
     function test_liquidate_guards() public {
         _openAlice();
-        _fundLiquidator(5_000e18);
+        _fundLiquidator(5000e18);
         vm.startPrank(liquidator);
         vm.expectRevert(Errors.ZeroAmount.selector);
         engine.liquidate(liraUsdc, alice, 0, "");
@@ -963,20 +963,20 @@ contract MarketEngineTest is BaseTest {
         vm.expectRevert(abi.encodeWithSelector(Errors.NotAllowed.selector, alice));
         engine.borrow(id, 1e18, alice, alice);
         wusdc.approve(address(engine), type(uint256).max);
-        engine.repay(id, 1_000e24, alice);
+        engine.repay(id, 1000e24, alice);
         vm.stopPrank();
 
         // liquidation hands the token over, so the liquidator has to be listed
         _setLiraPrice(0.0155e18);
-        _fundLiquidator(5_000e18);
+        _fundLiquidator(5000e18);
         vm.prank(liquidator);
         vm.expectRevert(abi.encodeWithSelector(Errors.NotAllowed.selector, liquidator));
-        engine.liquidate(id, alice, 1_000e18, "");
+        engine.liquidate(id, alice, 1000e18, "");
 
         vm.prank(list.issuer());
         list.setAllowed(liquidator, true);
         vm.prank(liquidator);
-        (uint256 seized,) = engine.liquidate(id, alice, 1_000e18, "");
+        (uint256 seized,) = engine.liquidate(id, alice, 1000e18, "");
         assertEq(token.balanceOf(liquidator), seized);
     }
 

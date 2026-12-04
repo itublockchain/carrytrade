@@ -33,10 +33,7 @@ interface ISwapPool {
     function quote(bytes32 poolId, address tokenIn, uint256 amountIn) external view returns (uint256 amountOut);
 
     /// @notice Smallest input that returns at least amountOut of tokenOut from swapExactIn.
-    function quoteExactOut(bytes32 poolId, address tokenOut, uint256 amountOut)
-        external
-        view
-        returns (uint256 amountIn);
+    function quoteExactOut(bytes32 poolId, address tokenOut, uint256 amountOut) external view returns (uint256 amountIn);
 
     function pools(bytes32 poolId) external view returns (Pool memory);
 

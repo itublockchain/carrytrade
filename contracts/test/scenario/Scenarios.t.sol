@@ -56,11 +56,11 @@ contract ScenariosTest is BaseTest {
         assertEq(engine.healthFactor(liraUsdc, alice), _u(".healthFactor.fxDown20.expected"));
         assertEq(engine.healthFactor(liraUsdc, alice), 1.152e18);
 
-        _mintWusdc(liquidator, 5_000e18);
+        _mintWusdc(liquidator, 5000e18);
         vm.startPrank(liquidator);
         wusdc.approve(address(engine), type(uint256).max);
         vm.expectRevert(Errors.Healthy.selector);
-        engine.liquidate(liraUsdc, alice, 5_000e18, "");
+        engine.liquidate(liraUsdc, alice, 5000e18, "");
         vm.stopPrank();
     }
 
@@ -78,7 +78,7 @@ contract ScenariosTest is BaseTest {
         _setLiraPrice(_u(".liquidation.docExample.priceCollateral"));
         assertEq(engine.healthFactor(liraUsdc, alice), _u(".liquidation.docExample.expected.healthBefore"));
 
-        _mintWusdc(liquidator, 5_000e18);
+        _mintWusdc(liquidator, 5000e18);
         vm.startPrank(liquidator);
         wusdc.approve(address(engine), type(uint256).max);
         (uint256 seized, uint256 repaid) =
@@ -97,9 +97,9 @@ contract ScenariosTest is BaseTest {
         assertEq(engine.healthFactor(liraUsdc, alice), 1.2096e18);
 
         // 5,400 dollar of collateral for 5,000 dollar: the 400 dollar premium
-        assertApproxEqAbs(seized * _liraPrice() / WAD, 5_400e18, 1e6);
+        assertApproxEqAbs(seized * _liraPrice() / WAD, 5400e18, 1e6);
         // 8,400 dollar of collateral is left
-        assertEq(uint256(p.collateral) * _liraPrice() / WAD, 8_400e18);
+        assertEq(uint256(p.collateral) * _liraPrice() / WAD, 8400e18);
     }
 
     function test_liquidation_cannotCloseMoreThanHalf() public {
@@ -112,8 +112,8 @@ contract ScenariosTest is BaseTest {
         (, uint256 repaid) = engine.liquidate(liraUsdc, alice, 10_000e18, _pricePayload());
         vm.stopPrank();
 
-        assertEq(repaid, 5_000e18);
-        assertEq(wusdc.balanceOf(liquidator), 5_000e18);
+        assertEq(repaid, 5000e18);
+        assertEq(wusdc.balanceOf(liquidator), 5000e18);
     }
 
     // ---- interest
@@ -121,7 +121,9 @@ contract ScenariosTest is BaseTest {
     function test_borrowRate_fivePointsOfTheCurve() public view {
         for (uint256 i; i < 5; ++i) {
             string memory point = string.concat(".borrowRate.points[", vm.toString(i), "]");
-            assertEq(usdRate.borrowRate(_u(string.concat(point, ".utilization"))), _u(string.concat(point, ".expected")));
+            assertEq(
+                usdRate.borrowRate(_u(string.concat(point, ".utilization"))), _u(string.concat(point, ".expected"))
+            );
         }
         assertEq(usdRate.borrowRate(0.9e18), 0.24e18);
     }
@@ -150,11 +152,11 @@ contract ScenariosTest is BaseTest {
 
         s = engine.state(id);
         assertEq(s.totalBorrowAssets, 800e18 + _u(".accrue.oneYear.expected.interest"));
-        assertEq(s.totalSupplyAssets, 1_000e18 + _u(".accrue.oneYear.expected.interest"));
+        assertEq(s.totalSupplyAssets, 1000e18 + _u(".accrue.oneYear.expected.interest"));
         assertEq(engine.position(id, feeRecipient).supplyShares, _u(".accrue.oneYear.expected.feeShares"));
         assertEq(engine.supplyBalance(id, bob), _u(".accrue.oneYear.expected.lenderAssets"));
         // 57.6 on 1,000
-        assertApproxEqAbs(engine.supplyBalance(id, bob), 1_057.6e18, 1);
+        assertApproxEqAbs(engine.supplyBalance(id, bob), 1057.6e18, 1);
         assertApproxEqAbs(engine.supplyBalance(id, feeRecipient), 6.4e18, 1);
         assertEq(engine.borrowBalance(id, alice), 864e18);
     }
@@ -178,7 +180,7 @@ contract ScenariosTest is BaseTest {
         // Back on the market source the full 65% is available again.
         _setFxSource(FxSource.Market);
         vm.startPrank(alice);
-        engine.borrow(liraUsdc, 2_000e18, alice, alice);
+        engine.borrow(liraUsdc, 2000e18, alice, alice);
         vm.expectRevert(Errors.Unhealthy.selector);
         engine.borrow(liraUsdc, 1, alice, alice);
         vm.stopPrank();
@@ -194,11 +196,11 @@ contract ScenariosTest is BaseTest {
         _setFxSource(FxSource.OffHours);
         assertEq(engine.healthFactor(liraUsdc, alice), before);
 
-        _mintWusdc(liquidator, 1_000e18);
+        _mintWusdc(liquidator, 1000e18);
         vm.startPrank(liquidator);
         wusdc.approve(address(engine), type(uint256).max);
         vm.expectRevert(Errors.Healthy.selector);
-        engine.liquidate(liraUsdc, alice, 1_000e18, "");
+        engine.liquidate(liraUsdc, alice, 1000e18, "");
         vm.stopPrank();
     }
 
@@ -284,7 +286,7 @@ contract ScenariosTest is BaseTest {
         assertEq(p.collateral, 0);
         assertEq(alice.balance - balanceBefore, usdcOut);
         // 19,980 dollar of collateral sold with a 0.10% fee, 10,000 repaid
-        assertEq(usdcOut, 19_980e18 * 9_990 / 10_000 - 10_000e18);
+        assertEq(usdcOut, 19_980e18 * 9990 / 10_000 - 10_000e18);
         _assertRouterEmpty();
     }
 
@@ -308,9 +310,7 @@ contract ScenariosTest is BaseTest {
     // ---- pure math, pinned to the same table as packages/math
 
     function test_shares_matchTheTable() public view {
-        assertEq(
-            SharesLib.toSharesDown(_u(".shares.firstDeposit.assets"), 0, 0), _u(".shares.firstDeposit.sharesDown")
-        );
+        assertEq(SharesLib.toSharesDown(_u(".shares.firstDeposit.assets"), 0, 0), _u(".shares.firstDeposit.sharesDown"));
         assertEq(
             SharesLib.toSharesDown(
                 _u(".shares.afterGrowth.assets"),
@@ -377,18 +377,18 @@ contract ZeroFeeScenariosTest is BaseTest {
 
         // The number on the screen is where liquidation really starts.
         _open(liraUsdc, alice, 10_000e18, 10_000e18);
-        _mintWusdc(liquidator, 5_000e18);
+        _mintWusdc(liquidator, 5000e18);
         vm.prank(liquidator);
         wusdc.approve(address(engine), type(uint256).max);
 
         _setLiraPrice(pv.liqPrice);
         vm.prank(liquidator);
         vm.expectRevert(Errors.Healthy.selector);
-        engine.liquidate(liraUsdc, alice, 5_000e18, "");
+        engine.liquidate(liraUsdc, alice, 5000e18, "");
 
         _setLiraPrice(pv.liqPrice - 1);
         vm.prank(liquidator);
-        engine.liquidate(liraUsdc, alice, 5_000e18, "");
+        engine.liquidate(liraUsdc, alice, 5000e18, "");
     }
 
     /// The loop of the technical design reaches the same place in one round:

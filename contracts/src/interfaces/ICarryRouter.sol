@@ -38,8 +38,5 @@ interface ICarryRouter {
     function close(CloseParams calldata p) external returns (uint256 usdcOut);
 
     /// @notice What open would produce at the prices currently stored on chain.
-    function previewOpen(bytes32 marketId, uint256 equity, uint256 borrowAmount)
-        external
-        view
-        returns (Preview memory);
+    function previewOpen(bytes32 marketId, uint256 equity, uint256 borrowAmount) external view returns (Preview memory);
 }

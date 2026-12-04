@@ -47,10 +47,7 @@ contract CarryRouterTest is BaseTest {
         vm.deal(alice, 1_000_000e18);
     }
 
-    function _closeParams(bytes32 id, uint256 repayShares, uint256 collateralIn)
-        internal
-        returns (CloseParams memory)
-    {
+    function _closeParams(bytes32 id, uint256 repayShares, uint256 collateralIn) internal returns (CloseParams memory) {
         return CloseParams({
             marketId: id,
             repayShares: repayShares,
@@ -172,7 +169,7 @@ contract CarryRouterTest is BaseTest {
 
     function test_open_addsToAnExistingPosition() public {
         _open(liraUsdc, alice, 10_000e18, 10_000e18);
-        uint256 added = _open(liraUsdc, alice, 5_000e18, 5_000e18);
+        uint256 added = _open(liraUsdc, alice, 5000e18, 5000e18);
         assertEq(added, 399_600e18);
         assertEq(engine.position(liraUsdc, alice).collateral, 799_200e18 + 399_600e18);
         assertEq(engine.borrowBalance(liraUsdc, alice), 15_000e18);
@@ -217,7 +214,7 @@ contract CarryRouterTest is BaseTest {
     function test_close_emits() public {
         _open(liraUsdc, alice, 10_000e18, 10_000e18);
         CloseParams memory p = _closeParams(liraUsdc, type(uint256).max, type(uint256).max);
-        uint256 expectedOut = 19_980e18 * 9_990 / 10_000 - 10_000e18;
+        uint256 expectedOut = 19_980e18 * 9990 / 10_000 - 10_000e18;
 
         vm.expectEmit(address(router));
         emit Events.PositionClosed(alice, liraUsdc, 10_000e18, 799_200e18, expectedOut);
@@ -240,8 +237,8 @@ contract CarryRouterTest is BaseTest {
         Position memory afterClose = engine.position(liraUsdc, alice);
         assertEq(afterClose.borrowShares, before.borrowShares / 2);
         assertEq(afterClose.collateral, before.collateral / 2);
-        assertEq(engine.borrowBalance(liraUsdc, alice), 5_000e18);
-        assertEq(usdcOut, 9_990e18 * 9_990 / 10_000 - 5_000e18);
+        assertEq(engine.borrowBalance(liraUsdc, alice), 5000e18);
+        assertEq(usdcOut, 9990e18 * 9990 / 10_000 - 5000e18);
         assertEq(alice.balance - balanceBefore, usdcOut);
         _assertRouterEmpty();
     }
@@ -261,14 +258,14 @@ contract CarryRouterTest is BaseTest {
         _open(liraUsdc, alice, 10_000e18, 10_000e18);
         Position memory pos = engine.position(liraUsdc, alice);
         // 4,000 of debt needs 4,000 / 0.999 dollar of collateral, about 160,160 tokens
-        uint256 collateralIn = pool.quoteExactOut(liraPool, address(wusdc), 4_000e18);
+        uint256 collateralIn = pool.quoteExactOut(liraPool, address(wusdc), 4000e18);
         assertApproxEqAbs(collateralIn, 160_160.16e18, 0.01e18);
         CloseParams memory p = _closeParams(liraUsdc, pos.borrowShares * 4 / 10, collateralIn);
         vm.prank(alice);
         uint256 usdcOut = router.close(p);
 
         assertLt(usdcOut, 1e6);
-        assertEq(engine.borrowBalance(liraUsdc, alice), 6_000e18);
+        assertEq(engine.borrowBalance(liraUsdc, alice), 6000e18);
         assertGt(engine.healthFactor(liraUsdc, alice), 1.44e18);
     }
 
@@ -284,14 +281,14 @@ contract CarryRouterTest is BaseTest {
     function test_close_unleveredPosition() public {
         _open(liraUsdc, alice, 10_000e18, 0);
         uint256 usdcOut = _closeAll(liraUsdc, alice);
-        assertEq(usdcOut, 9_990e18 * 9_990 / 10_000);
+        assertEq(usdcOut, 9990e18 * 9990 / 10_000);
         assertEq(engine.position(liraUsdc, alice).collateral, 0);
         _assertRouterEmpty();
     }
 
     function test_close_minUsdcOut() public {
         _open(liraUsdc, alice, 10_000e18, 10_000e18);
-        uint256 expectedOut = 19_980e18 * 9_990 / 10_000 - 10_000e18;
+        uint256 expectedOut = 19_980e18 * 9990 / 10_000 - 10_000e18;
         CloseParams memory p = _closeParams(liraUsdc, type(uint256).max, type(uint256).max);
         p.minUsdcOut = expectedOut + 1;
         vm.prank(alice);
@@ -336,7 +333,7 @@ contract CarryRouterTest is BaseTest {
         assertGt(owed, 10_000e18);
 
         uint256 usdcOut = _closeAll(liraUsdc, alice);
-        assertEq(usdcOut, 19_980e18 * 9_990 / 10_000 - owed);
+        assertEq(usdcOut, 19_980e18 * 9990 / 10_000 - owed);
         assertEq(engine.position(liraUsdc, alice).borrowShares, 0);
         assertEq(engine.state(liraUsdc).totalBorrowAssets, 0);
         _assertRouterEmpty();
@@ -431,7 +428,7 @@ contract CarryRouterTest is BaseTest {
         uint256 usdcOut = next.close(_closeParams(liraUsdc, type(uint256).max, type(uint256).max));
         vm.stopPrank();
 
-        assertGt(usdcOut, 9_900e18);
+        assertGt(usdcOut, 9900e18);
         assertEq(engine.position(liraUsdc, alice).collateral, 0);
     }
 
@@ -440,8 +437,8 @@ contract CarryRouterTest is BaseTest {
     // =========================================================================
 
     function test_previewOpen_matchesWhatOpenDoes() public {
-        Preview memory pv = router.previewOpen(liraYen, 7_500e18, 2_000_000e18);
-        uint256 collateralOut = _open(liraYen, alice, 7_500e18, 2_000_000e18);
+        Preview memory pv = router.previewOpen(liraYen, 7500e18, 2_000_000e18);
+        uint256 collateralOut = _open(liraYen, alice, 7500e18, 2_000_000e18);
 
         assertEq(collateralOut, pv.collateralOut);
         assertEq(engine.healthFactor(liraYen, alice), pv.healthFactor);
@@ -451,7 +448,7 @@ contract CarryRouterTest is BaseTest {
     function test_previewOpen_unlevered() public view {
         Preview memory pv = router.previewOpen(liraUsdc, 10_000e18, 0);
         assertEq(pv.collateralOut, 399_600e18);
-        assertEq(pv.collateralValue, 9_990e18);
+        assertEq(pv.collateralValue, 9990e18);
         assertEq(pv.debtValue, 0);
         assertEq(pv.leverage, 1e18);
         assertEq(pv.healthFactor, type(uint256).max);

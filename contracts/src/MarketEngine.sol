@@ -72,9 +72,9 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
         if (!registry.isListed(cfg.collateral)) revert Errors.AssetNotListed(cfg.collateral);
         if (!registry.isListed(cfg.debt)) revert Errors.AssetNotListed(cfg.debt);
         _checkRiskParams(cfg.ltv, cfg.lltv, cfg.liqBonus);
-        if (
-            cfg.closeFactor == 0 || cfg.closeFactor > WAD || cfg.weekendHaircut > cfg.ltv || cfg.protocolFeeBps > BPS
-        ) revert Errors.InvalidRiskParams();
+        if (cfg.closeFactor == 0 || cfg.closeFactor > WAD || cfg.weekendHaircut > cfg.ltv || cfg.protocolFeeBps > BPS) {
+            revert Errors.InvalidRiskParams();
+        }
         // A permissioned token cannot be given an open market.
         if (registry.assets(cfg.collateral).permissioned && !cfg.permissioned) revert Errors.InvalidRiskParams();
 
@@ -194,10 +194,7 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
 
     /// @inheritdoc IMarketEngine
     /// @dev A position without debt needs no price, its collateral can always leave.
-    function withdrawCollateral(bytes32 id, uint256 amount, address onBehalf, address receiver)
-        external
-        nonReentrant
-    {
+    function withdrawCollateral(bytes32 id, uint256 amount, address onBehalf, address receiver) external nonReentrant {
         MarketConfig storage c = _market(id);
         MarketState storage s = _state[id];
         if (amount == 0) revert Errors.ZeroAmount();
@@ -367,7 +364,8 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
         (,, uint256 borrowAssets,,,) = _previewAccrue(c, s);
         (uint256 priceCollateral,,,) = priceModule.peek(c.collateral);
         (uint256 priceDebt,,,) = priceModule.peek(c.debt);
-        uint256 debtValue = uint256(p.borrowShares).toAssetsUp(borrowAssets, s.totalBorrowShares).mulDivUp(priceDebt, WAD);
+        uint256 debtValue =
+            uint256(p.borrowShares).toAssetsUp(borrowAssets, s.totalBorrowShares).mulDivUp(priceDebt, WAD);
         if (debtValue == 0) return type(uint256).max;
         return uint256(p.collateral).mulDivDown(priceCollateral, WAD).mulDivDown(c.lltv, debtValue);
     }
@@ -473,8 +471,14 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
 
     function _accrue(bytes32 id, MarketConfig storage c, MarketState storage s) internal {
         if (block.timestamp == s.lastAccrual) return;
-        (uint256 supplyAssets, uint256 supplyShares, uint256 borrowAssets, uint256 rate, uint256 interest, uint256 feeShares)
-        = _previewAccrue(c, s);
+        (
+            uint256 supplyAssets,
+            uint256 supplyShares,
+            uint256 borrowAssets,
+            uint256 rate,
+            uint256 interest,
+            uint256 feeShares
+        ) = _previewAccrue(c, s);
 
         s.lastAccrual = uint40(block.timestamp);
         if (interest != 0) {
@@ -500,7 +504,8 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
         (priceDebt, offDebt) = priceModule.getPrice(c.debt);
         offHours = offCollateral || offDebt;
         collateralValue = uint256(p.collateral).mulDivDown(priceCollateral, WAD);
-        debtValue = uint256(p.borrowShares).toAssetsUp(s.totalBorrowAssets, s.totalBorrowShares).mulDivUp(priceDebt, WAD);
+        debtValue =
+            uint256(p.borrowShares).toAssetsUp(s.totalBorrowAssets, s.totalBorrowShares).mulDivUp(priceDebt, WAD);
     }
 
     /// @dev Limit for borrow and withdrawCollateral. While an FX feed is on its
@@ -526,8 +531,7 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
         seized = repaid.mulDivDown(priceDebt, priceCollateral).mulDivDown(WAD + c.liqBonus, WAD);
         if (seized > p.collateral) {
             seized = p.collateral;
-            repaid =
-                MathLib.min(repaid, seized.mulDivUp(priceCollateral, priceDebt).mulDivUp(WAD, WAD + c.liqBonus));
+            repaid = MathLib.min(repaid, seized.mulDivUp(priceCollateral, priceDebt).mulDivUp(WAD, WAD + c.liqBonus));
         }
     }
 }

@@ -64,9 +64,7 @@ interface IMarketEngine {
 
     function supply(bytes32 id, uint256 assets, address onBehalf) external returns (uint256 shares);
 
-    function withdraw(bytes32 id, uint256 shares, address onBehalf, address receiver)
-        external
-        returns (uint256 assets);
+    function withdraw(bytes32 id, uint256 shares, address onBehalf, address receiver) external returns (uint256 assets);
 
     // ---- borrowers
 

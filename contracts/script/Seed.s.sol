@@ -35,7 +35,8 @@ contract Seed is Deployments {
         uint256 lendYen = vm.envOr("SEED_LEND_YEN", uint256(40_000_000)) * 1e18;
         address liquidator = vm.envOr("SEED_LIQUIDATOR", address(0));
         uint256 liquidatorUsdc = liquidator == address(0) ? 0 : vm.envOr("SEED_LIQUIDATOR_USDC", uint256(20_000)) * 1e18;
-        uint256 liquidatorYen = liquidator == address(0) ? 0 : vm.envOr("SEED_LIQUIDATOR_YEN", uint256(3_000_000)) * 1e18;
+        uint256 liquidatorYen =
+            liquidator == address(0) ? 0 : vm.envOr("SEED_LIQUIDATOR_YEN", uint256(3_000_000)) * 1e18;
 
         vm.startBroadcast();
         (, address deployer,) = vm.readCallers();
