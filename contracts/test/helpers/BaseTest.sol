@@ -226,12 +226,18 @@ abstract contract BaseTest is Test {
         priceModule.update(_pricePayload());
     }
 
-    /// Moves the dollar price of the lira rate token by moving the lira FX rate.
+    /// Moves the dollar price of the lira rate token by moving the lira FX rate. The
+    /// price has to be hit exactly, which works for the round numbers of the documents.
     function _setLiraPrice(uint256 usdPrice) internal {
-        fxTry = uint128(usdPrice.mulDivUp(WAD, nav));
-        _pushPrices();
+        _setLiraPriceApprox(usdPrice);
         (uint256 price,) = priceModule.getPrice(address(lira));
         assertEq(price, usdPrice, "helper: lira price is not exact");
+    }
+
+    /// Same, for fuzzing: lands on the price or one wei next to it.
+    function _setLiraPriceApprox(uint256 usdPrice) internal {
+        fxTry = uint128(usdPrice.mulDivUp(WAD, nav));
+        _pushPrices();
     }
 
     function _setYenPrice(uint256 usdPrice) internal {
@@ -251,9 +257,9 @@ abstract contract BaseTest is Test {
     // ---- funding
 
     function _mintWusdc(address to, uint256 amount) internal {
-        vm.deal(address(this), amount);
+        vm.deal(address(this), address(this).balance + amount);
         wusdc.deposit{value: amount}();
-        IERC20(address(wusdc)).transfer(to, amount);
+        wusdc.transfer(to, amount);
     }
 
     function _mint(address token, address to, uint256 amount) internal {
