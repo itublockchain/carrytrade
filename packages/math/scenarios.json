@@ -1,0 +1,274 @@
+{
+  "_readme": "Scenario table shared by packages/math (node --test) and contracts/test/scenario (forge test). Every number here comes from the product plan or the technical design. All values are integers in wei, 1e18 scale, written as strings. If Solidity and TypeScript disagree with this file, one of them is wrong.",
+
+  "price": {
+    "liraToken": {
+      "note": "Fund value 1.20 lira, 48 lira per dollar. Token is worth 0.025 dollar.",
+      "nav": "1200000000000000000",
+      "fx": "20833333333333334",
+      "expected": "25000000000000000"
+    }
+  },
+
+  "healthFactor": {
+    "open": {
+      "note": "20,000 dollar collateral, 10,000 dollar debt, lltv 0.72.",
+      "collateralValue": "20000000000000000000000",
+      "debtValue": "10000000000000000000000",
+      "lltv": "720000000000000000",
+      "expected": "1440000000000000000",
+      "liquidatable": false
+    },
+    "fxDown20": {
+      "note": "Lira lost 20% against the dollar. Safe, the interface warns.",
+      "collateralValue": "16000000000000000000000",
+      "debtValue": "10000000000000000000000",
+      "lltv": "720000000000000000",
+      "expected": "1152000000000000000",
+      "liquidatable": false
+    },
+    "fxDown31": {
+      "note": "Lira lost 31%. Liquidatable.",
+      "collateralValue": "13800000000000000000000",
+      "debtValue": "10000000000000000000000",
+      "lltv": "720000000000000000",
+      "expected": "993600000000000000",
+      "liquidatable": true
+    }
+  },
+
+  "liquidation": {
+    "docExample": {
+      "note": "13,800 dollar collateral, 10,000 dollar debt. Half is repaid with an 8% bonus. 5,400 dollar of collateral is seized, 8,400 collateral and 5,000 debt remain.",
+      "collateral": "800000000000000000000000",
+      "priceCollateral": "17250000000000000",
+      "priceDebt": "1000000000000000000",
+      "debt": "10000000000000000000000",
+      "repayAssets": "5000000000000000000000",
+      "liqBonus": "80000000000000000",
+      "closeFactor": "500000000000000000",
+      "lltv": "720000000000000000",
+      "expected": {
+        "repaid": "5000000000000000000000",
+        "seized": "313043478260869565217390",
+        "collateralAfter": "486956521739130434782610",
+        "collateralValueAfter": "8400000000000000000000",
+        "debtAfter": "5000000000000000000000",
+        "healthBefore": "993600000000000000",
+        "healthAfter": "1209600000000000000"
+      }
+    }
+  },
+
+  "borrowRate": {
+    "note": "Dollar curve. base 2%, slope1 7.5%, kink 80%, slope2 160%.",
+    "curve": {
+      "base": "20000000000000000",
+      "slope1": "75000000000000000",
+      "kink": "800000000000000000",
+      "slope2": "1600000000000000000"
+    },
+    "points": [
+      { "utilization": "0", "expected": "20000000000000000" },
+      { "utilization": "400000000000000000", "expected": "50000000000000000" },
+      { "utilization": "800000000000000000", "expected": "80000000000000000" },
+      { "utilization": "900000000000000000", "expected": "240000000000000000" },
+      { "utilization": "1000000000000000000", "expected": "400000000000000000" }
+    ]
+  },
+
+  "supplyRate": {
+    "docExample": {
+      "note": "Utilization 80%, borrow rate 8%, protocol fee 10%. Lender earns 5.76%.",
+      "borrowRate": "80000000000000000",
+      "utilization": "800000000000000000",
+      "protocolFeeBps": "1000",
+      "expected": "57600000000000000"
+    }
+  },
+
+  "accrue": {
+    "oneYear": {
+      "note": "1,000 supplied, 800 borrowed at 8% for 365 days with a 10% fee. Interest 64, fee 6.4, lenders end at 1,057.6.",
+      "totalSupplyAssets": "1000000000000000000000",
+      "totalSupplyShares": "1000000000000000000000000000",
+      "totalBorrowAssets": "800000000000000000000",
+      "totalBorrowShares": "800000000000000000000000000",
+      "rate": "80000000000000000",
+      "dt": "31536000",
+      "protocolFeeBps": "1000",
+      "expected": {
+        "interest": "64000000000000000000",
+        "fee": "6400000000000000000",
+        "feeShares": "6051437216338880484115306",
+        "lenderAssets": "1057599999999999999999"
+      }
+    }
+  },
+
+  "liqPrice": {
+    "docExample": {
+      "note": "800,000 tokens, 10,000 dollar debt, lltv 0.72. About 31% below the 0.025 dollar entry price.",
+      "collateral": "800000000000000000000000",
+      "debtValue": "10000000000000000000000",
+      "lltv": "720000000000000000",
+      "expected": "17361111111111112"
+    }
+  },
+
+  "weekend": {
+    "docExample": {
+      "note": "FX feed on its off-hours source. ltv 0.65 becomes 0.55, debt above 55% of collateral is rejected.",
+      "ltv": "650000000000000000",
+      "weekendHaircut": "100000000000000000",
+      "collateralValue": "20000000000000000000000",
+      "expectedLtv": "550000000000000000",
+      "maxDebtValue": "11000000000000000000000"
+    }
+  },
+
+  "carry": {
+    "note": "Lira yield 37%, dollar borrow cost 6%. fxMoves are 0, 10, 17, 25 and 35 percent.",
+    "yieldRate": "370000000000000000",
+    "borrowRate": "60000000000000000",
+    "fxMoves": [
+      "0",
+      "100000000000000000",
+      "170000000000000000",
+      "250000000000000000",
+      "350000000000000000"
+    ],
+    "unlevered": {
+      "leverage": "1000000000000000000",
+      "netCarry": "370000000000000000",
+      "breakEven": "370000000000000000",
+      "returns": [
+        "370000000000000000",
+        "245454545454545454",
+        "170940170940170940",
+        "96000000000000000",
+        "14814814814814814"
+      ],
+      "docPercent": ["37.0", "24.5", "17.1", "9.6", "1.5"]
+    },
+    "twoX": {
+      "leverage": "2000000000000000000",
+      "netCarry": "680000000000000000",
+      "breakEven": "330097087378640776",
+      "returns": [
+        "680000000000000000",
+        "430909090909090909",
+        "281880341880341880",
+        "132000000000000000",
+        "-30370370370370371"
+      ],
+      "docPercent": ["68.0", "43.1", "28.2", "13.2", "-3.0"]
+    },
+    "liqDistance": [
+      { "leverage": "2000000000000000000", "lltv": "770000000000000000", "expected": "350649350649350649" },
+      { "leverage": "2000000000000000000", "lltv": "720000000000000000", "expected": "305555555555555555" }
+    ],
+    "maxLeverage": [
+      { "ltv": "750000000000000000", "expected": "4000000000000000000" },
+      { "ltv": "700000000000000000", "expected": "3333333333333333333" },
+      { "ltv": "650000000000000000", "expected": "2857142857142857142" },
+      { "ltv": "770000000000000000", "expected": "4347826086956521739" }
+    ]
+  },
+
+  "borrowAmountForLeverage": {
+    "usdc": {
+      "note": "10,000 USDC equity at 2x borrows 10,000 USDC.",
+      "equity": "10000000000000000000000",
+      "leverage": "2000000000000000000",
+      "priceDebt": "1000000000000000000",
+      "expected": "10000000000000000000000"
+    },
+    "jpy": {
+      "note": "Same dollar value in yen at 0.0064 dollar per yen.",
+      "equity": "10000000000000000000000",
+      "leverage": "2000000000000000000",
+      "priceDebt": "6400000000000000",
+      "expected": "1562500000000000000000000"
+    }
+  },
+
+  "routerOpen": {
+    "usdc": {
+      "note": "10,000 USDC equity, 10,000 USDC borrowed, 0.10% swap fee. Collateral value is 20,000 dollar minus the fee.",
+      "equity": "10000000000000000000000",
+      "borrowAmount": "10000000000000000000000",
+      "priceCollateral": "25000000000000000",
+      "priceDebt": "1000000000000000000",
+      "priceQuote": "1000000000000000000",
+      "collateralFeeBps": "10",
+      "debtFeeBps": "10",
+      "debtIsQuote": true,
+      "lltv": "720000000000000000",
+      "expected": {
+        "collateralOut": "799200000000000000000000",
+        "collateralValue": "19980000000000000000000",
+        "debtValue": "10000000000000000000000",
+        "leverage": "2002004008016032064",
+        "healthFactor": "1438560000000000000",
+        "liqPrice": "17378489600711823"
+      }
+    },
+    "jpy": {
+      "note": "Same position funded in yen. The borrowed yen is swapped to WUSDC first, so two fees apply.",
+      "equity": "10000000000000000000000",
+      "borrowAmount": "1562500000000000000000000",
+      "priceCollateral": "25000000000000000",
+      "priceDebt": "6400000000000000",
+      "priceQuote": "1000000000000000000",
+      "collateralFeeBps": "10",
+      "debtFeeBps": "10",
+      "debtIsQuote": false,
+      "lltv": "720000000000000000",
+      "expected": {
+        "collateralOut": "798800400000000000000000",
+        "collateralValue": "19970010000000000000000",
+        "debtValue": "10000000000000000000000",
+        "leverage": "2003008021055144377",
+        "healthFactor": "1437840720000000000",
+        "liqPrice": "17387183192307977"
+      }
+    }
+  },
+
+  "shares": {
+    "firstDeposit": {
+      "assets": "1000000000000000000000",
+      "totalAssets": "0",
+      "totalShares": "0",
+      "sharesDown": "1000000000000000000000000000",
+      "sharesUp": "1000000000000000000000000000"
+    },
+    "afterGrowth": {
+      "assets": "100000000000000000000",
+      "totalAssets": "1064000000000000000000",
+      "totalShares": "1000000000000000000000000000",
+      "sharesDown": "93984962406015037593990615",
+      "sharesUp": "93984962406015037593990616"
+    },
+    "redeemAll": {
+      "shares": "1000000000000000000000000000",
+      "totalAssets": "1064000000000000000000",
+      "totalShares": "1000000000000000000000000000",
+      "assetsDown": "1063999999999999999999",
+      "assetsUp": "1064000000000000000000"
+    }
+  },
+
+  "swap": {
+    "exactOut": {
+      "note": "WUSDC needed to buy exactly 1,562,500 yen at 0.0064 with a 0.10% fee.",
+      "amountOut": "1562500000000000000000000",
+      "priceIn": "1000000000000000000",
+      "priceOut": "6400000000000000",
+      "feeBps": "10",
+      "expectedIn": "10010010010010010010011",
+      "outForExpectedIn": "1562500000000000000000153"
+    }
+  }
+}

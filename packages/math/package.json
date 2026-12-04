@@ -1,0 +1,20 @@
+{
+  "name": "@carrywall/math",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript mirror of the on-chain math. Same inputs, same outputs, bigint only.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./scenarios.json": "./scenarios.json"
+  },
+  "files": ["src", "scenarios.json"],
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0"
+  }
+}
