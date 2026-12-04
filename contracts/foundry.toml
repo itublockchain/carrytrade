@@ -33,8 +33,10 @@ bracket_spacing = false
 int_types = "long"
 quote_style = "double"
 number_underscore = "thousands"
+ignore = ["src/vendor/**"]
 
 [lint]
 # Run `forge lint` on demand. Timestamp comparisons and narrowing casts are part of the design here.
 lint_on_build = false
 exclude_lints = ["block-timestamp", "unsafe-typecast", "require-revert-in-loop"]
+ignore = ["src/vendor/**"]

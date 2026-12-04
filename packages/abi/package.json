@@ -1,0 +1,21 @@
+{
+  "name": "@carrywall/abi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ABIs generated from the Foundry build and the contract addresses of every chain.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./addresses/*.json": "./addresses/*.json"
+  },
+  "files": ["src", "addresses"],
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0"
+  }
+}

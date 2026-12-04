@@ -42,7 +42,7 @@ abstract contract BaseTest is Test {
     address internal signer;
 
     // ---- feeds
-    bytes32 internal constant NAV_LIRA = keccak256("nav:cTRY");
+    bytes32 internal constant NAV_LIRA = keccak256("nav:mTRY");
     bytes32 internal constant FX_TRY = keccak256("fx:TRY/USD");
     bytes32 internal constant FX_JPY = keccak256("fx:JPY/USD");
 
@@ -82,8 +82,8 @@ abstract contract BaseTest is Test {
 
         vm.startPrank(admin);
         wusdc = new WUSDC();
-        lira = new MockYieldToken("Carrywall Lira Rate Token", "cTRY");
-        yen = new MockFundingToken("Sample Yen", "JPYC");
+        lira = new MockYieldToken("Mock Lira Rate Token", "mTRY");
+        yen = new MockFundingToken("Mock Yen", "mJPY");
 
         registry = new Registry(admin);
         registry.grantRole(Roles.CURATOR, admin);

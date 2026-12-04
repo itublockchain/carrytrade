@@ -19,7 +19,7 @@ contract PriceModuleTest is BaseTest {
     // ---- configuration
 
     function test_setFeeds_storesAndSetsTheJumpLimitOfBothFeeds() public {
-        bytes32 navId = keccak256("nav:cBRL");
+        bytes32 navId = keccak256("nav:mBRL");
         bytes32 fxId = keccak256("fx:BRL/USD");
         Feeds memory f = _feeds(navId, fxId);
         f.maxJump = 0.07e18;

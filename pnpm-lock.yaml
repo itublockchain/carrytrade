@@ -185,6 +185,15 @@ importers:
 
   .: {}
 
+  packages/abi:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+
   packages/math:
     devDependencies:
       '@types/node':

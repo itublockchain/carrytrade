@@ -17,7 +17,7 @@ contract SwapPoolTest is BaseTest {
     function setUp() public override {
         super.setUp();
         vm.startPrank(admin);
-        real = new MockYieldToken("Carrywall Real Rate Token", "cBRL");
+        real = new MockYieldToken("Mock Real Rate Token", "mBRL");
         registry.register(address(real), _asset("BRL", false));
         vm.stopPrank();
         _seedPools();
