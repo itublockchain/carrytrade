@@ -1,0 +1,24 @@
+# dependencies
+node_modules/
+
+# foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# build output
+dist/
+*.tsbuildinfo
+
+# secrets and local state
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

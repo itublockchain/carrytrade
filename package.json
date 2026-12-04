@@ -1,0 +1,18 @@
+{
+  "name": "carrywall",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "pnpm -r --if-present test && pnpm contracts:test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "contracts:build": "forge build --root contracts",
+    "contracts:test": "forge test --root contracts",
+    "abi": "pnpm contracts:build && pnpm --filter @carrywall/abi generate",
+    "server": "pnpm --filter @carrywall/server start"
+  }
+}
