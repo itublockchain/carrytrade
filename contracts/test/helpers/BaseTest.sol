@@ -240,6 +240,19 @@ abstract contract BaseTest is Test {
         _pushPrices();
     }
 
+    /// Walks the price to a far target in steps the jump limit accepts.
+    function _walkLiraPrice(uint256 usdPrice) internal {
+        uint256 current = _liraPrice();
+        while (true) {
+            uint256 next = usdPrice;
+            if (usdPrice < current * 6 / 10) next = current * 6 / 10;
+            if (usdPrice > current * 14 / 10) next = current * 14 / 10;
+            _setLiraPriceApprox(next);
+            if (next == usdPrice) return;
+            current = next;
+        }
+    }
+
     function _setYenPrice(uint256 usdPrice) internal {
         fxJpy = uint128(usdPrice);
         _pushPrices();
@@ -279,7 +292,7 @@ abstract contract BaseTest is Test {
         address debt = _debtOf(id);
         _mint(debt, who, assets);
         vm.startPrank(who);
-        IERC20(debt).approve(address(engine), assets);
+        IERC20(debt).approve(address(engine), type(uint256).max);
         shares = engine.supply(id, assets, who);
         vm.stopPrank();
     }
@@ -287,7 +300,7 @@ abstract contract BaseTest is Test {
     function _supplyCollateral(bytes32 id, address who, uint256 amount) internal {
         _mint(address(lira), who, amount);
         vm.startPrank(who);
-        lira.approve(address(engine), amount);
+        lira.approve(address(engine), type(uint256).max);
         engine.supplyCollateral(id, amount, who);
         vm.stopPrank();
     }

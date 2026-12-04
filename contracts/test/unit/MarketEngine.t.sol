@@ -40,6 +40,25 @@ contract FlashBorrower is IFlashReceiver {
     }
 }
 
+/// Reports a failed transferFrom with `false` instead of reverting.
+contract QuietToken {
+    mapping(address => uint256) public balanceOf;
+
+    function mint(address to, uint256 amount) external {
+        balanceOf[to] += amount;
+    }
+
+    function transfer(address to, uint256 amount) external returns (bool) {
+        balanceOf[msg.sender] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+
+    function transferFrom(address, address, uint256) external pure returns (bool) {
+        return false;
+    }
+}
+
 contract MarketEngineTest is BaseTest {
     MockYieldToken internal real; // registered, without a market
 
@@ -707,6 +726,17 @@ contract MarketEngineTest is BaseTest {
         assertEq(s.lastAccrual, block.timestamp);
     }
 
+    /// A market nobody has supplied to yet has no utilization. Time passes, nothing happens.
+    function test_accrue_marketWithoutSupply() public {
+        vm.prank(admin);
+        bytes32 id = engine.createMarket(_cfg());
+        skip(30 days);
+        engine.accrue(id);
+        assertEq(engine.state(id).totalSupplyAssets, 0);
+        assertEq(engine.state(id).lastAccrual, block.timestamp);
+        assertEq(engine.supplyBalance(id, lender), 0);
+    }
+
     function test_accrue_unknownMarket() public {
         vm.expectRevert(abi.encodeWithSelector(Errors.MarketNotFound.selector, bytes32(0)));
         engine.accrue(bytes32(0));
@@ -727,6 +757,17 @@ contract MarketEngineTest is BaseTest {
         assertEq(engine.borrowBalance(liraUsdc, alice), debt);
         assertEq(engine.supplyBalance(liraUsdc, lender), claim);
         assertEq(engine.healthFactor(liraUsdc, alice), health);
+    }
+
+    /// The view never divides by zero, whatever the price module answers.
+    function test_healthFactor_zeroDebtValueIsMax() public {
+        _openAlice();
+        vm.mockCall(
+            address(priceModule),
+            abi.encodeCall(IPriceModule.peek, (address(wusdc))),
+            abi.encode(uint256(0), uint40(0), false, true)
+        );
+        assertEq(engine.healthFactor(liraUsdc, alice), type(uint256).max);
     }
 
     function test_healthFactor_withoutDebtIsMax() public {
@@ -832,6 +873,19 @@ contract MarketEngineTest is BaseTest {
         // and does not reach the yen market
         assertEq(engine.supplyBalance(liraYen, bob), yenClaimBefore);
         assertEq(engine.supplyBalance(liraYen, lender), 200_000_000e18);
+    }
+
+    /// A debt of one wei: half of it rounds to nothing, and nothing cannot be repaid.
+    function test_liquidate_dustDebtRoundsToZero() public {
+        _supplyCollateral(liraUsdc, alice, 100);
+        _borrow(liraUsdc, alice, 1);
+        _setLiraPrice(0.0125e18);
+        _fundLiquidator(1e18);
+        assertLt(engine.healthFactor(liraUsdc, alice), 1e18);
+
+        vm.prank(liquidator);
+        vm.expectRevert(Errors.ZeroAmount.selector);
+        engine.liquidate(liraUsdc, alice, 1e18, "");
     }
 
     function test_liquidate_guards() public {
@@ -950,6 +1004,15 @@ contract MarketEngineTest is BaseTest {
         borrower.setRepay(false);
         vm.expectRevert(Errors.FlashNotRepaid.selector);
         borrower.go(address(wusdc), 1e18, "");
+    }
+
+    function test_flash_revertsIfTheTokenReportsFailure() public {
+        QuietToken quiet = new QuietToken();
+        quiet.mint(address(engine), 10e18);
+        FlashBorrower borrower = new FlashBorrower(engine);
+        borrower.setRepay(false);
+        vm.expectRevert(Errors.FlashNotRepaid.selector);
+        borrower.go(address(quiet), 1e18, "");
     }
 
     function test_flash_guards() public {
