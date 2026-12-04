@@ -1,0 +1,9 @@
+{
+  "fx": {
+    "TRY": { "usdPerUnit": "0.020833333333333334" },
+    "JPY": { "usdPerUnit": "0.0064" }
+  },
+  "nav": {
+    "mTRY": { "value": "1.20", "annualYield": "0.37" }
+  }
+}

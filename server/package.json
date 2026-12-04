@@ -1,0 +1,24 @@
+{
+  "name": "@carrywall/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Price keeper, liquidator, indexer and API. The three jobs that cannot be done on chain.",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "dev": "node --env-file-if-exists=.env --watch src/index.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@carrywall/abi": "workspace:*",
+    "@carrywall/math": "workspace:*",
+    "express": "^5.1.0",
+    "viem": "^2.37.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0"
+  }
+}
