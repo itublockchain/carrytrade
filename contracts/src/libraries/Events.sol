@@ -77,6 +77,14 @@ library Events {
     event ClaimResolved(uint256 indexed id, bool upheld);
     event ClaimExecuted(uint256 indexed id, address indexed issuer, uint256 cut);
 
+    // ---- IndexVault
+    event ComponentAdded(address indexed token, bytes32 poolId);
+    event WeightsProposed(uint16[] targetBps, uint40 effectiveAt);
+    event WeightsApplied(uint16[] targetBps);
+    event WeightsCancelled();
+    event Rebalanced(uint256 totalAssets);
+    event ManagementFeeAccrued(uint256 feeShares);
+
     // ---- CarryRouter
     event PositionOpened(
         address indexed user, bytes32 indexed marketId, uint256 equity, uint256 borrowAmount, uint256 collateralOut

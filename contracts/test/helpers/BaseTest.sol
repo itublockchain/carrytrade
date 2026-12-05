@@ -212,14 +212,23 @@ abstract contract BaseTest is Test {
         return abi.encode(updates, signatures);
     }
 
-    /// Signed payload with the three current values and a fresh timestamp.
+    /// Signed payload with the current values and a fresh timestamp.
     function _pricePayload() internal returns (bytes memory) {
         uint40 ts = _nextPriceTs();
-        Update[] memory updates = new Update[](3);
+        Update[] memory extra = _extraUpdates(ts);
+        Update[] memory updates = new Update[](3 + extra.length);
         updates[0] = Update({feedId: NAV_LIRA, value: nav, timestamp: ts, source: FxSource.Market});
         updates[1] = Update({feedId: FX_TRY, value: fxTry, timestamp: ts, source: fxSource});
         updates[2] = Update({feedId: FX_JPY, value: fxJpy, timestamp: ts, source: fxSource});
+        for (uint256 i; i < extra.length; ++i) {
+            updates[3 + i] = extra[i];
+        }
         return _payload(updates);
+    }
+
+    /// Feeds of tokens a test adds on top of the demo system.
+    function _extraUpdates(uint40) internal view virtual returns (Update[] memory) {
+        return new Update[](0);
     }
 
     function _pushPrices() internal {

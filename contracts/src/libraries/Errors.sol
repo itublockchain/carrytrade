@@ -54,6 +54,12 @@ library Errors {
     error DisputeWindowOpen(uint256 id);
     error DisputeWindowClosed(uint256 id);
 
+    // ---- IndexVault
+    /// @dev The weights do not add up to 100% or one currency is above its ceiling.
+    error InvalidWeights();
+    error WeightsNotReady();
+    error RebalanceNotDue();
+
     // ---- CarryRouter
     error Reentrancy();
     error Expired();
