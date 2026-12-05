@@ -4,6 +4,29 @@ Sözleşmelerden önce L1'in kendisi kurulur. Buradaki kararların çoğu sonrad
 
 Bu dosyadaki Avalanche ayrıntıları 5 Aralık 2026'da Avalanche dokümanlarından ve repolarından derlendi, Fuji'de denenmedi. Kaynağından teyit edilemeyenler (doğrulanmadı) diye işaretli.
 
+## Yapılan kurulum
+
+5 Aralık 2026'da Builder Console'un tek tıklık kurulumu (Basic Setup) ile bir L1 açıldı. Bu yol cüzdan ve musluk istemedi, yalnızca Builder Hub girişi.
+
+| | |
+| --- | --- |
+| Ad, zincir kimliği | Carrywall, 818718 |
+| Yerel para | USDC, sahibine 1 milyon başlangıç arzı |
+| Sahip | Dağıtım cüzdanı. Native Minter ve dağıtım izin listesinin yöneticisi |
+| Açık precompile'lar | Native Minter, Interoperability (Warp ve TeleporterMessenger), Contract Deployer Allow List |
+| Validator yönetimi | Proof of Authority. Yönetici sözleşme C-Chain'de: `0x7f9b258397f0b283c0b52c4da110b1d3037ab18c` |
+| Düğüm | Barındırılan, 12 Aralık 2026'da kapanır |
+| Subnet | `22tGvVfYA5p18tvAdu6GENPPqeKaZBJpKG4GyEGVD3Q6s5fppX` |
+| Blockchain | `28PcrBUQ38uwtavwUsreMP6B1SHeJ3uUZZG3sULFA9xju8Kp5w` |
+
+Teknik tasarımdan iki fark: validator yöneticisi L1'in üstünde değil C-Chain'de duruyor, ve tek tıklık kurulum zincir kimliğini kendisi atıyor. İkisi de gelişmiş kurulumla ("Configure it yourself") değiştirilebilir.
+
+Sözleşmeler `Deploy.s.sol` ile dağıtıldı, `seed-sequential.sh` ile tohumlandı. USDC'nin C-Chain'den ICTT ile gelmesi ve aktarıcı henüz yok: zincirdeki USDC genesis arzıdır. Köprü kurulurken `NativeTokenRemote` için `initialReserveImbalance` bu 1 milyon olmalı ve aynı miktar evde teminat olarak yatırılmalı.
+
+Anahtarlar repoya girmeyen `.env.fuji` dosyasında, sunucunun ayarları `server/.env` içinde durur.
+
+Düğüm kapanınca zincir durur. Yeni bir L1 açıp `Deploy.s.sol` ve tohumlamayı yeniden çalıştırmak birkaç dakika sürer. Aynı dağıtım cüzdanı kullanılırsa sözleşme adresleri aynı çıkar, zincir kimliği ve RPC adresi değişir.
+
 ## Kim ne yapar
 
 L1 kurulumu terminalden baştan sona yapılamıyor. Bazı adımlar bir hesap ya da tarayıcı ister.

@@ -25,7 +25,8 @@ Bu repo zincir tarafını, backend'i ve ikisinin ortak kitaplıklarını içerir
 | packages/math | Yazıldı, senaryo tablosu Solidity ile aynı dosyadan sınanıyor |
 | packages/abi | Yazıldı, yerel zincir adresleri dahil |
 | Sunucu | Yazıldı, demo senaryosu yerel zincirde uçtan uca geçiyor |
-| Fuji'de L1, USDC gas tokenı, ICTT, aktarıcı | Yapılmadı, adımlar `chain/README.md` içinde |
+| Fuji'de L1 | Kuruldu. Sözleşmeler dağıtıldı ve tohumlandı, demo senaryosu zincirde üst üste üç kez geçti. Ayrıntı aşağıda |
+| C-Chain köprüsü (ICTT) ve aktarıcı | Yapılmadı, adımlar `chain/README.md` içinde |
 | Canlı fiyat sağlayıcı | Bağlı değil, sunucuda yalnızca aktarım yolu var |
 
 ## Kurulum
@@ -106,6 +107,33 @@ curl -X POST http://127.0.0.1:8787/admin/fx -H "x-admin-token: dev" \
 
 Yerel zincirde adresler her dağıtımda aynıdır ve `packages/abi/addresses/31337.json` içinde durur. Dağıtım betiği değişirse `pnpm abi` ile ABI'ler ve adresler yeniden üretilir.
 
+## Canlı zincir
+
+| | |
+| --- | --- |
+| Ad | Carrywall (Fuji test ağında Avalanche L1) |
+| Zincir kimliği | 818718 |
+| RPC | `https://managed-nodes.avax.network/ext/bc/28PcrBUQ38uwtavwUsreMP6B1SHeJ3uUZZG3sULFA9xju8Kp5w/rpc` |
+| Yerel para | USDC, 18 ondalık |
+| Adresler | `packages/abi/addresses/818718.json`, kodda `getDeployment(818718)` |
+| Düğüm | Builder Console'un barındırdığı test düğümü, 12 Aralık 2026'da kapanır |
+
+Sunucuyu bu zincire bağlamak için `server/.env` içinde `RPC_URL` ve `CHAIN_ID=818718`. Demo senaryosunu zincirde baştan sona denemek için sunucu çalışırken:
+
+```sh
+pnpm --filter @carrywall/server smoke
+```
+
+Bu zincirin iki özelliği hem sunucuyu hem arayüzü etkiler.
+
+**Bloklar yalnızca işlem geldikçe üretilir.** Cüzdanın işlemi göndermeden önce yaptığı deneme (`eth_call`, `eth_estimateGas`) son bloğun zamanında çalışır ve o zaman gerçek saatin gerisinde olabilir. Bunun üç sonucu var:
+
+- Fiyat paketinin zaman damgası son bloğun ilerisinde olursa deneme `FutureUpdate` ile geri döner. Sunucu `GET /price` paketlerini bu yüzden son bloğun zamanını geçmeyecek şekilde damgalar.
+- Gas tahmini eksik çıkabilir. Son blok aynı piyasaya dokunduysa denemede hiç zaman geçmemiş olur ve faiz birikimi çalışmaz, gerçek işlemde çalışır. Arayüz tahmine pay eklemeli. Sunucu ve deneme betiği tahminin 1,5 katına 100 bin gas ekliyor.
+- Sunucunun dakikada bir yaptığı fiyat yazımı zincirin saatini de ilerletir. Sunucu kapalıyken paketler eskir ve işlemler `StalePrice` ile geri döner.
+
+**RPC eşzamanlı istekleri sınırlar.** Kısa sürede çok istek gelince 429 döner. Sunucu aynı anda yapılan çağrıları tek JSON-RPC paketinde toplar, son bloğu birkaç saniye yeniden kullanır ve reddedilen isteği bekleyerek tekrarlar. Arayüzde de toplu okuma (Multicall3, adresi dağıtım dosyasında) ve seyrek yoklama kullanılmalı. `forge script` bu yüzden yarıda kalabilir: dağıtım `--slow --compute-units-per-second 15` ile, kesilirse `--resume` ile sürdürülür. Tohumlama için `contracts/script/seed-sequential.sh` var, işlemleri tek tek gönderir.
+
 ## Sözleşmeler
 
 | Sözleşme | Görevi |
@@ -175,6 +203,15 @@ import { netCarry, breakEven, liqDistance, borrowAmountForLeverage, previewOpen 
 
 Kapatmada `repayShares` ve `collateralIn` için `type(uint256).max` tamamı anlamına gelir.
 
+**Gas.** `open` ve `close` için cüzdanın tahminine pay eklenmeli (yukarıda "Canlı zincir"). viem ile `estimateContractGas` sonucunun 1,5 katı ve 100 bin fazlası `gas` olarak verilir.
+
+**Zincir tanımı.**
+
+```ts
+const d = getDeployment(818718);
+const chain = carrywallChain({ id: 818718, rpcUrl: "<RPC>", multicall3: d.multicall3 });
+```
+
 **Hatalar.** `MarketEngine` içinde başlayan bir hata `CarryRouter` üzerinden döner ve router'ın kendi ABI'sinde yoktur. Çözümlemek için `errorsAbi` kullanılır.
 
 **Taze okuma.** `healthFactor` ve `previewOpen` zincirde kayıtlı fiyattan cevap verir, kur gözlemi piyasa saatlerinde 10 dakika geçerlidir. Sunucu demo modunda fiyatı dakikada bir zincire de yazar ve demo panelindeki her değişiklikten hemen sonra yazar. Kaydırıcı oynarken sayılar `@carrywall/math` ile, kaydırıcı durunca zincirden okunur.
@@ -196,6 +233,8 @@ Kapatmada `repayShares` ve `collateralIn` için `type(uint256).max` tamamı anla
 | `POST /admin/nav` | Fon değeri ya da yıllık getiri. Gövde `{token, value, annualYield}` |
 | `POST /admin/liquidate` | Likidatörü beklemeden çalıştırır |
 | `POST /admin/push` | Güncel fiyatı zincire yazar |
+
+Paketin zaman damgası son bloğun gerisinde kalabildiği için arayüz paketi işlemden hemen önce almalı, saklayıp sonra kullanmamalı.
 
 Yönetici uç noktaları `x-admin-token` başlığı ister ve yalnızca demo modunda açıktır. Kur tek adımda en fazla %45 oynatılabilir, daha büyük hareket adım adım yapılır.
 
