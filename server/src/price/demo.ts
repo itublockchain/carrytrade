@@ -15,6 +15,9 @@ import { feedsOf, type FeedValue, type PacketOptions, type PricePacket, type Pri
 const MINUTES_PER_YEAR = 525_600n;
 const STATE_KEY = "demo-prices";
 const CLOCK_KEY = "demo-clock";
+/** How long a packet for a wallet waits for the block that carries its values. */
+const CHAIN_WAIT_MS = 400;
+const CHAIN_WAIT_STEPS = 15;
 
 interface NavState {
   value: bigint;
@@ -154,7 +157,11 @@ export class DemoPriceSource implements PriceSource {
   // ---- PriceSource
 
   async packet(tokens: Address[], options: PacketOptions = {}): Promise<PricePacket> {
-    this.advance();
+    // Fund values grow only in the server's own pushes. A packet handed to a wallet
+    // repeats what the last push carried. Growing the value here would give this packet
+    // a later second than the latest block, and a wallet's simulation would refuse it
+    // as coming from the future until the next push.
+    if (options.ahead === true) this.advance();
     const feedIds = feedsOf(tokens.map((t) => this.ctx.token(t)));
     const timestamp = await this.timestamp(options.ahead === true);
     const updates: Update[] = feedIds.map((feedId) => {
@@ -269,13 +276,26 @@ export class DemoPriceSource implements PriceSource {
    * PriceModule keeps an observation only if it is strictly newer than the stored one.
    * So a changed value always gets a later second than anything signed before, and
    * unchanged values are never stamped earlier than the packet that introduced them.
+   *
+   * Between a push being signed and its block arriving, the newest values are ahead of
+   * the chain for a moment. A packet for a wallet waits that moment out.
    */
   private async timestamp(ahead: boolean): Promise<number> {
     const wall = Math.floor(Date.now() / 1000) - this.config.timestampSkewSeconds;
-    let stamp = ahead ? wall : Math.min(wall, Number(await this.ctx.chainTime()));
+    let chain = ahead ? 0 : Number(await this.ctx.chainTime());
+    let stamp = ahead ? wall : Math.min(wall, chain);
 
     const earliest = this.dirty ? this.lastIssued + 1 : this.changedAt;
     if (stamp < earliest) stamp = earliest;
+
+    // The values were introduced at a later second than the latest block: the push that
+    // carries them is on its way. Wait for its block instead of handing out a packet
+    // that a simulation refuses. If no block comes, hand it out anyway: sent as a real
+    // transaction it is still good.
+    for (let i = 0; !ahead && stamp > chain && i < CHAIN_WAIT_STEPS; i++) {
+      await new Promise((resolve) => setTimeout(resolve, CHAIN_WAIT_MS));
+      chain = Number((await this.ctx.latestBlock(0)).timestamp);
+    }
     if (this.dirty) {
       this.changedAt = stamp;
       this.dirty = false;

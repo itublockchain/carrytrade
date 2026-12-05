@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { after, before, mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { carryRouterAbi, deployments, marketEngineAbi, mockTokenAbi, priceModuleAbi } from "@carrywall/abi";
@@ -249,6 +249,30 @@ e2e("a signed packet from /price is accepted by the chain", async () => {
     args: [d().liraToken],
   });
   assert.equal(price.toString(), body.prices[d().liraToken].price);
+});
+
+
+e2e("a packet for a wallet passes a simulation at the latest block, also after the minute turns", async () => {
+  // A wallet simulates at the time of the latest block. The fund value grows once a
+  // minute, and until a push carries the new value to the chain the packet handed out
+  // must still be one that block accepts.
+  const simulate = async () => {
+    const { body: price } = await api("/price");
+    await server.ctx.publicClient.simulateContract({ address: d().priceModule, abi: priceModuleAbi, functionName: "update", args: [price.payload], account: alice });
+    return price;
+  };
+  await api("/admin/push", { method: "POST", token: ADMIN_TOKEN });
+  const before = await simulate();
+
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    mock.timers.tick(61_000);
+    const later = await simulate();
+    // the same values as before: nothing new enters without a push
+    assert.deepEqual(later.prices, before.prices);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 e2e("step 2 and 3: lira rate, dollar funding, 2x, one transaction", async () => {
