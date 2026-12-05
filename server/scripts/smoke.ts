@@ -52,9 +52,10 @@ function check(condition: boolean, message: string): void {
   console.log(`   ok  ${message}`);
 }
 
-async function mined(hash: Hex): Promise<void> {
+async function mined(hash: Hex, label = "transaction"): Promise<void> {
   const receipt = await publicClient.waitForTransactionReceipt({ hash, pollingInterval: 3_000 });
   if (receipt.status !== "success") throw new Error(`transaction ${hash} reverted`);
+  show(label, hash);
 }
 
 async function position(): Promise<any | undefined> {
@@ -85,13 +86,13 @@ async function closeAll(): Promise<void> {
   const closing = await publicClient.simulateContract(call);
   show("native USDC back", formatWad(closing.result, 2));
   const gas = headroom(await publicClient.estimateContractGas(call));
-  await mined(await wallet.writeContract({ ...call, gas }));
+  await mined(await wallet.writeContract({ ...call, gas }), "close transaction");
   await waitFor("the position to disappear", async () => (await position()) === undefined);
 }
 
 async function setRate(unitsPerUsd: string): Promise<void> {
   const result = await api("/admin/fx", { currency: "TRY", unitsPerUsd });
-  show(`1 USD = ${unitsPerUsd} TRY`, result.txHash ? `pushed in ${result.txHash.slice(0, 12)}…` : "not pushed");
+  show(`1 USD = ${unitsPerUsd} TRY`, result.txHash ? `pushed in ${result.txHash}` : "not pushed");
 }
 
 step("server and chain");
@@ -174,6 +175,7 @@ await mined(
     value: equity,
     gas: headroom(openGas),
   }),
+  "open transaction",
 );
 
 const opened = await waitFor("the position to be indexed", position);
@@ -210,7 +212,9 @@ show("debt", `${formatWad(BigInt(liquidated.debt), 2)} ${market.debt.symbol}`);
 show("health factor", formatWad(BigInt(liquidated.healthFactor), 4));
 check(!liquidated.liquidatable, "the position is healthy again");
 const history = await api<any[]>(`/history/${account.address}?limit=5`);
-check(history.some((e) => e.name === "Liquidate"), "the liquidation is in the history");
+const liquidation = history.find((e) => e.name === "Liquidate");
+check(liquidation !== undefined, "the liquidation is in the history");
+show("liquidation transaction", liquidation.txHash);
 
 step("the rate goes back: 58, then 48");
 await setRate("58");
