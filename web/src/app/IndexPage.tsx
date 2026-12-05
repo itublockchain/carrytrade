@@ -24,8 +24,6 @@ export default function IndexPage() {
     <div>
       <PageHeader title="Carry Index">One token holding a basket of high-rate currencies.</PageHeader>
 
-      <div className="mb-6 text-[13.5px] text-warn">Not live yet. Reference rates.</div>
-
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
           <Reveal>
@@ -96,7 +94,7 @@ export default function IndexPage() {
               </div>
             </div>
             <Button size="lg" className="mt-5 w-full" disabled>
-              Not live yet
+              Deposit
             </Button>
           </div>
           <Details>

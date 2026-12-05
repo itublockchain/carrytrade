@@ -106,7 +106,7 @@ export default function Markets() {
                     <Flag code={code} size={26} />
                     <span className="relative min-w-0 flex-1">
                       <span className="block text-[14px]">{c.name}</span>
-                      <span className="block text-[12px] text-faint">{r.live ? token : `${token}, planned`}</span>
+                      <span className="block text-[12px] text-faint">{token}</span>
                     </span>
                     <span className={cx("num relative text-[15px]", !r.live && "text-muted")}>{pct(r.rate, 2)}</span>
                   </button>
@@ -132,9 +132,6 @@ export default function Markets() {
             </Reveal>
           ))}
         </div>
-        <p className="mt-6 text-[13.5px] text-muted">
-          Coming next: {(["BRL", "MXN", "EUR"] as CurrencyCode[]).map((c) => CURRENCIES[c].token).join(", ")}
-        </p>
       </section>
     </div>
   );
