@@ -5,6 +5,8 @@ import { WAD, parseWad } from "@carrywall/math";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { isAddress, type Address, type Hex } from "viem";
 
+import type { BridgedAsset } from "../bridge/config.ts";
+import type { BridgeRelayer } from "../bridge/relayer.ts";
 import type { ChainContext, TokenInfo } from "../chain.ts";
 import type { Config } from "../config.ts";
 import type { Store } from "../db.ts";
@@ -29,6 +31,9 @@ export interface AppDeps {
   indexer: Indexer;
   liquidator: Liquidator;
   pusher: PricePusher;
+  /** Rate tokens that are locked on another chain and minted here. */
+  bridged: BridgedAsset[];
+  relayer: BridgeRelayer;
 }
 
 const log = logger("api");
@@ -59,7 +64,7 @@ function tokenJson(t: TokenInfo) {
 }
 
 export function createApp(deps: AppDeps): express.Express {
-  const { ctx, config, store, source, demo, indexer, liquidator, pusher } = deps;
+  const { ctx, config, store, source, demo, indexer, liquidator, pusher, bridged, relayer } = deps;
   const app = express();
   app.disable("x-powered-by");
   // Amounts are bigint all the way and leave as decimal strings.
@@ -345,9 +350,36 @@ export function createApp(deps: AppDeps): express.Express {
     res.json({ ok: true, liquidations: await liquidator.run() });
   });
 
+  /** Carries the lock that a transaction on the hub chain passed on, without waiting for the loop. */
+  app.post("/admin/relay", admin, async (req, res) => {
+    const hubTx = (req.body as { hubTx?: unknown }).hubTx;
+    if (typeof hubTx !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(hubTx)) throw new BadRequest("hubTx has to be a transaction hash");
+    res.json({ ok: true, deliveries: await relayer.deliverTransaction(hubTx as Hex) });
+  });
+
   /** Writes the current prices to the chain now. */
   app.post("/admin/push", admin, async (_req, res) => {
     res.json({ ok: true, txHash: await pusher.push() });
+  });
+
+  // ---- bridged tokens
+
+  /** Where each bridged token is locked, passed on and minted, and the locks carried to this chain. */
+  app.get("/bridge", (_req, res) => {
+    res.json({
+      assets: bridged.map((b) => ({
+        symbol: b.symbol,
+        name: b.name,
+        currency: b.currency,
+        token: b.token,
+        l1Portal: b.l1Portal,
+        hub: { chainId: b.hubChainId, address: b.hub },
+        source: { chainId: b.sourceChainId, portal: b.sourcePortal, wrapper: b.wrapper, asset: b.sourceAsset },
+        markets: { usdc: b.marketUsdc, yen: b.marketYen },
+        pool: b.pool,
+      })),
+      deliveries: relayer.deliveries().slice(0, 50),
+    });
   });
 
   // ---- explorer
@@ -360,7 +392,11 @@ export function createApp(deps: AppDeps): express.Express {
       store,
       accounts: [
         { address: demo?.signerAddress ?? null, label: "Price signer (server)" },
-        { address: liquidator.address, label: "Liquidator and price pusher (server)" },
+        { address: liquidator.address, label: "Liquidator, price pusher and relayer (server)" },
+        ...bridged.flatMap((b) => [
+          { address: b.token, label: `${b.symbol}, bridged from chain ${b.sourceChainId}` },
+          { address: b.l1Portal, label: `L1Portal of ${b.symbol}` },
+        ]),
       ],
     }),
   );

@@ -29,6 +29,12 @@ export interface Config {
   liquidatorGasReserve: bigint;
   /** How long the latest block is reused before the chain is asked again. Saves RPC calls. */
   chainTimeTtlMs: number;
+  /** How often locks waiting on the hub chain are carried to the L1. 0 turns it off. */
+  relayerIntervalMs: number;
+  /** How often prices of bridged tokens are read from their source chain. 0 turns it off. */
+  remoteFeedIntervalMs: number;
+  /** Service that aggregates validator signatures for Warp messages. */
+  aggregatorUrl: string;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -75,6 +81,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     timestampSkewSeconds: integer(env, "PRICE_TIMESTAMP_SKEW", 2),
     liquidatorGasReserve: BigInt(integer(env, "LIQUIDATOR_GAS_RESERVE", 5)),
     chainTimeTtlMs: integer(env, "CHAIN_TIME_TTL_MS", 2_000),
+    relayerIntervalMs: integer(env, "RELAYER_INTERVAL_MS", 15_000),
+    remoteFeedIntervalMs: integer(env, "REMOTE_FEED_INTERVAL_MS", 300_000),
+    aggregatorUrl: env.AGGREGATOR_URL || "https://glacier-api.avax.network/v1/signatureAggregator/fuji/aggregateSignatures",
   };
 
   if (Number.isNaN(config.chainId)) throw new Error("Missing environment variable CHAIN_ID. See server/.env.example.");

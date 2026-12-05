@@ -1,3 +1,9 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadBridgedAssets } from "../src/bridge/config.ts";
+import { unsignedMessages, warpAccessList } from "../src/bridge/warp.ts";
+import { toWad } from "../src/price/remote.ts";
 // The parts of the server that can be checked without a chain.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -172,4 +178,68 @@ test("loop: keeps going after a failed pass and waits for the pass in flight on 
   const settled = passes;
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.equal(passes, settled, "the loop ran again after stop");
+});
+
+// ---- bridge
+
+test("a Warp message is cut into 32 byte storage keys with an end marker", () => {
+  // 40 bytes: one full key, then 8 bytes, the 0xff marker and zeros
+  const message = `0x${"ab".repeat(40)}`;
+  const [item] = warpAccessList(message);
+  assert.equal(item!.address, "0x0200000000000000000000000000000000000005");
+  assert.deepEqual(item!.storageKeys, [`0x${"ab".repeat(32)}`, `0x${"ab".repeat(8)}ff${"00".repeat(23)}`]);
+
+  // the aggregation service answers without the 0x prefix
+  assert.deepEqual(warpAccessList("ab".repeat(40)), warpAccessList(message));
+
+  // a message that ends on a key boundary gets a key of its own for the marker
+  const [aligned] = warpAccessList(`0x${"cd".repeat(31)}`);
+  assert.deepEqual(aligned!.storageKeys, [`0x${"cd".repeat(31)}ff`]);
+  const [full] = warpAccessList(`0x${"cd".repeat(32)}`);
+  assert.deepEqual(full!.storageKeys, [`0x${"cd".repeat(32)}`, `0xff${"00".repeat(31)}`]);
+});
+
+test("the unsigned Warp message is read from the precompile's log", () => {
+  const body = "0000000000057fc93d85c6d62c5b2ac0b519c87010ea5294012d1e407030d6acd0021cac10d500000003aabbcc";
+  const length = (body.length / 2).toString(16).padStart(64, "0");
+  const data = `0x${"20".padStart(64, "0")}${length}${body}${"00".repeat(32 - ((body.length / 2) % 32))}` as const;
+  const topic = "0x56600c567728a800c0aa927500f831cb451df66a7af570eb4df4dfbf4674887d" as const;
+  const logs = [
+    { address: "0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf", topics: [topic], data: "0x" },
+    { address: "0x0200000000000000000000000000000000000005", topics: ["0x" + "11".repeat(32)], data },
+    { address: "0x0200000000000000000000000000000000000005", topics: [topic], data },
+  ] as any;
+  assert.deepEqual(unsignedMessages(logs), [`0x${body}`]);
+  assert.deepEqual(unsignedMessages([]), []);
+});
+
+test("a Chainlink answer is scaled to 18 decimals", () => {
+  assert.equal(toWad(108_430_000n, 8), 1_084_300_000_000_000_000n);
+  assert.equal(toWad(5n, 18), 5n);
+  assert.equal(toWad(1_234_500_000_000_000_000_000n, 21), 1_234_500_000_000_000_000n);
+});
+
+test("bridge deployments are read per chain and unfinished ones are left out", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bridge-"));
+  const done = {
+    symbol: "waEURS", name: "Aave Sepolia EURS", currency: "EUR", l1ChainId: "818718", token: "0x" + "11".repeat(20),
+    l1Portal: "0x" + "22".repeat(20), hub: "0x" + "33".repeat(20), hubRpcUrl: "https://hub.example", hubChainId: "43113",
+    hubDeployBlock: "123", sourcePortal: "0x" + "44".repeat(20), wrapper: "0x" + "55".repeat(20), sourceAsset: "0x" + "66".repeat(20),
+    sourceRpcUrl: "https://source.example", sourceChainId: "11155111", fxFeed: "0x" + "77".repeat(20),
+    marketUsdc: "0x" + "88".repeat(32), marketYen: "0x" + "99".repeat(32), pool: "0x" + "aa".repeat(32),
+  };
+  writeFileSync(join(dir, "bridge-waEURS.json"), JSON.stringify(done));
+  writeFileSync(join(dir, "bridge-other.json"), JSON.stringify({ ...done, symbol: "other", l1ChainId: "31337" }));
+  writeFileSync(join(dir, "bridge-half.json"), JSON.stringify({ symbol: "half", l1ChainId: "818718", wrapper: done.wrapper }));
+  writeFileSync(join(dir, "bridge-dollar.json"), JSON.stringify({ ...done, symbol: "waUSDC", currency: "USD", fxFeed: "" }));
+  writeFileSync(join(dir, "818718.json"), "{}");
+
+  const assets = loadBridgedAssets(818718, dir);
+  assert.deepEqual(assets.map((a) => a.symbol), ["waUSDC", "waEURS"]);
+  assert.equal(assets[1]!.hubDeployBlock, 123);
+  assert.equal(assets[1]!.sourceChainId, 11155111);
+  assert.equal(assets[1]!.fxFeed, done.fxFeed);
+  assert.equal(assets[0]!.fxFeed, null);
+  assert.deepEqual(loadBridgedAssets(1, dir), []);
+  assert.deepEqual(loadBridgedAssets(818718, join(dir, "missing")), []);
 });

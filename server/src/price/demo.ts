@@ -27,6 +27,12 @@ interface NavState {
   minute: number;
 }
 
+/** Starting values that do not come from demo.json: prices read from another chain. */
+export interface Seeds {
+  fx: Record<string, bigint>;
+  nav: Record<string, { value: bigint; annualYield: bigint }>;
+}
+
 interface DemoFile {
   fx: Record<string, { usdPerUnit: string }>;
   nav: Record<string, { value: string; annualYield: string }>;
@@ -63,7 +69,7 @@ export class DemoPriceSource implements PriceSource {
   }
 
   /** Reads the saved state or the defaults of demo.json, and checks the setup on chain. */
-  async init(): Promise<void> {
+  async init(seeds: Seeds = { fx: {}, nav: {} }): Promise<void> {
     const defaults = JSON.parse(readFileSync(this.config.demoConfigPath, "utf8")) as DemoFile;
     const saved = JSON.parse(this.store.get(STATE_KEY) ?? "{}") as Record<string, Record<string, string>>;
     const minute = Math.floor(Date.now() / 60_000);
@@ -71,22 +77,24 @@ export class DemoPriceSource implements PriceSource {
     for (const token of this.ctx.tokens.values()) {
       if (token.fxFeedId !== ZERO_FEED && !this.fx.has(token.fxFeedId)) {
         const fallback = defaults.fx[token.currency];
+        const seed = seeds.fx[token.currency];
         const stored = saved[token.fxFeedId];
-        if (!stored && !fallback) throw new Error(`demo.json has no FX rate for ${token.currency}`);
+        if (!stored && !fallback && seed === undefined) throw new Error(`demo.json has no FX rate for ${token.currency}`);
         this.fx.set(token.fxFeedId, {
           currency: token.currency,
-          value: stored ? BigInt(stored.value!) : parseWad(fallback!.usdPerUnit),
+          value: stored ? BigInt(stored.value!) : (seed ?? parseWad(fallback!.usdPerUnit)),
           source: stored?.source === "1" ? 1 : 0,
         });
       }
       if (token.navFeedId !== ZERO_FEED) {
         const fallback = defaults.nav[token.symbol];
+        const seed = seeds.nav[token.symbol];
         const stored = saved[token.navFeedId];
-        if (!stored && !fallback) throw new Error(`demo.json has no fund value for ${token.symbol}`);
+        if (!stored && !fallback && !seed) throw new Error(`demo.json has no fund value for ${token.symbol}`);
         this.nav.set(token.navFeedId, {
           token,
-          value: stored ? BigInt(stored.value!) : parseWad(fallback!.value),
-          annualYield: stored ? BigInt(stored.annualYield!) : parseWad(fallback!.annualYield),
+          value: stored ? BigInt(stored.value!) : (seed?.value ?? parseWad(fallback!.value)),
+          annualYield: stored ? BigInt(stored.annualYield!) : (seed?.annualYield ?? parseWad(fallback!.annualYield)),
           minute: stored ? Number(stored.minute) : minute,
         });
       }

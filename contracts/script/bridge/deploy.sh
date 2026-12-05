@@ -39,6 +39,9 @@ HUB_ROUTER="${HUB_ROUTER:-0xF694E193200268f9a4868e4Aa017A0118C9a8177}"
 HUB_SELECTOR="${HUB_SELECTOR:-14767482510784806043}"
 MESSENGER="${MESSENGER:-0x253b2784c75e510dD0fF1da844684a1aC0aa5fcf}"
 WARP=0x0200000000000000000000000000000000000005
+# Chainlink feed on the source chain for the currency's dollar rate. Empty for a dollar token.
+# The default is EUR / USD on Ethereum Sepolia.
+FX_FEED="${FX_FEED-0x1a81afB8146aeFfCFc5E50e8479e826E7D55b910}"
 # AVAX the hub gets for the CCIP fee of returns
 HUB_FUNDING="${HUB_FUNDING:-0.5ether}"
 
@@ -104,6 +107,9 @@ put symbol "$SYMBOL"; put name "$NAME"; put currency "$CURRENCY"
 put sourceChainId "$(cast chain-id --rpc-url "$SOURCE_RPC_URL")"; put hubChainId "$(cast chain-id --rpc-url "$HUB_RPC_URL")"; put l1ChainId "$L1_CHAIN_ID"
 put sourceAsset "$SOURCE_ASSET"; put sourceAToken "$SOURCE_ATOKEN"; put sourcePool "$SOURCE_POOL"
 put sourceRouter "$SOURCE_ROUTER"; put hubRouter "$HUB_ROUTER"
+# public endpoints the server reads prices and locks from, and the Chainlink feed of the currency
+put sourceRpcUrl "${PUBLIC_SOURCE_RPC_URL:-$SOURCE_RPC_URL}"; put hubRpcUrl "${PUBLIC_HUB_RPC_URL:-$HUB_RPC_URL}"
+put fxFeed "$FX_FEED"
 put hubBlockchainId "$HUB_BLOCKCHAIN_ID"; put l1BlockchainId "$L1_BLOCKCHAIN_ID"
 
 echo "== source chain: wrapper and lock for $asset_symbol"
@@ -115,6 +121,11 @@ deploy sourcePortal "$SOURCE_RPC_URL" src/bridge/SourcePortal.sol:SourcePortal \
 echo "== Fuji C-Chain: hub"
 deploy hub "$HUB_RPC_URL" src/bridge/HubRelay.sol:HubRelay \
   "$HUB_ROUTER" "$SOURCE_SELECTOR" "$MESSENGER" "$L1_BLOCKCHAIN_ID" "$deployer"
+
+if [ -z "$(get hubDeployBlock)" ]; then
+  # where the server's relayer starts looking for locks
+  put hubDeployBlock "$(cast receipt "$(get hubTx)" blockNumber --rpc-url "$HUB_RPC_URL")"
+fi
 
 echo "== L1: mint"
 deploy l1Portal "$L1_RPC_URL" src/bridge/L1Portal.sol:L1Portal \

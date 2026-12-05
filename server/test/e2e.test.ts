@@ -58,6 +58,9 @@ function config(): Config {
     timestampSkewSeconds: 2,
     liquidatorGasReserve: 5n,
     chainTimeTtlMs: 0,
+    relayerIntervalMs: 0,
+    remoteFeedIntervalMs: 0,
+    aggregatorUrl: "http://127.0.0.1:1/unused",
   };
 }
 
@@ -395,6 +398,16 @@ e2e("rpc: calls are passed on to the node, single or in a batch", async () => {
   assert.equal(closed.body.error.code, -32601);
   assert.equal((await rpc([])).body.error.code, -32600);
   assert.equal((await fetch(`${server.url}/rpc`)).status, 200);
+});
+
+e2e("bridge: nothing is bridged to the local chain, and relaying needs the secret", async () => {
+  const { status, body } = await api("/bridge");
+  assert.equal(status, 200);
+  assert.deepEqual(body, { assets: [], deliveries: [] });
+  assert.equal((await api("/admin/relay", { method: "POST", body: { hubTx: `0x${"00".repeat(32)}` } })).status, 403);
+  assert.equal((await api("/admin/relay", { method: "POST", token: ADMIN_TOKEN, body: { hubTx: "nonsense" } })).status, 400);
+  const none = await api("/admin/relay", { method: "POST", token: ADMIN_TOKEN, body: { hubTx: `0x${"00".repeat(32)}` } });
+  assert.deepEqual(none.body, { ok: true, deliveries: [] });
 });
 
 e2e("step 5: past the liquidation level the liquidator acts on its own", async () => {
