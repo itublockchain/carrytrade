@@ -43,6 +43,7 @@ Working name in the code and on chain: Carrywall. The L1 was created under that 
 | Avalanche | Native Minter precompile | USDC is the native token. `WUSDC` wraps it for the lending markets and pools | Core |
 | Avalanche | Contract Deployer Allow List precompile | Only listed addresses can deploy contracts. Checked on chain: the deployer has the admin role, other accounts have none | Supporting |
 | Avalanche | Builder Console managed testnet node | Validator and RPC of the L1 | Supporting |
+| Avalanche | Fuji C-Chain | Where CCIP and ICM meet: `HubRelay` is deployed and verified there | Core for the cross-chain token |
 | Avalanche | ICM (Warp and TeleporterMessenger) | The way a rate token from another chain enters the L1. `HubRelay` on C-Chain hands a lock to the messenger, `L1Portal` on the L1 receives it and mints. The project's server carries the Warp message with the primary network's aggregate signature. See section 3.4 for what is live | Core for the cross-chain token |
 | Chainlink | CCIP, EUR / USD data feed | CCIP carries the lock from Ethereum Sepolia to C-Chain, where ICM takes over. The euro's dollar rate is read from Chainlink's feed on Sepolia | Core for the cross-chain token |
 | Aave | Aave V3 on Ethereum Sepolia | Where the bridged token's yield comes from: its EURS market, about 2.3% a year | Core for the cross-chain token |
@@ -124,9 +125,9 @@ An aToken's balance grows by itself, which a lock cannot carry over, so the wrap
 
 Markets on the L1: `waEURS` against WUSDC `0x3def72b3aed2da56f90724cdd8b6ff68151401bf679d97e1862304c3af1ccc9e` and against yen `0x03fe54ae7f0f2beaafce2bf209165aa3a56430c7d6843918774821d1d30d6f8b`, swap pool `0x3def72b3aed2da56f90724cdd8b6ff68151401bf679d97e1862304c3af1ccc9e`. Borrowing up to 80% of the collateral's value, liquidation at 86%.
 
-The Sepolia contracts are not in `hackathon.json`, whose check only knows Fuji, C-Chain and the L1.
+The hub's source is verified on the Fuji explorer. The Sepolia contracts are not in `hackathon.json`, whose check only knows Fuji, C-Chain and the L1.
 
-**What is live:** The wrapper and the lock are deployed on Sepolia, the mint and the token on the L1, and the token is listed there with two markets and a pool. The hub is deployed on Fuji C-Chain and the three contracts know their peers. A first lock was sent on Sepolia: [0x442578fd…dc849e](https://sepolia.etherscan.io/tx/0x442578fd655ee219d3391087344310992352fa4d06f9644a68341ccfaadc849e). CCIP had not delivered it to C-Chain when this was written. It waits for Sepolia to finalise, about twenty minutes.
+**What is live:** The wrapper and the lock are deployed on Sepolia, the mint and the token on the L1, and the token is listed there with two markets and a pool. The hub is deployed on Fuji C-Chain and the three contracts know their peers. A first lock was sent on Sepolia: [0x442578fd…dc849e](https://sepolia.etherscan.io/tx/0x442578fd655ee219d3391087344310992352fa4d06f9644a68341ccfaadc849e). CCIP delivered it to the hub, which passed it on over ICM: [0x69888623…5ac8ff](https://testnet.snowtrace.io/tx/0x698886231cdea261c173d5e4271be67aed6b29c21c821f88d80aaa6d5d5ac8ff). The server carried the Warp message to the L1, where the tokens were minted: [0x7e58b234…5fda47](https://api.carrytrade.fi/explorer/tx/0x7e58b2345edb0bf43917eeddb2838da88b674442dca2be0a2541c383105fda47). 30,000 `waEURS` exist on the L1. From lock to mint took sixteen minutes. The pool and both markets are funded, and the bridged token already backs a loan: 2,000 `waEURS` were supplied as collateral ([0xb66f3f9d…c3a452](https://api.carrytrade.fi/explorer/tx/0xb66f3f9df3ce3f3b7c4ef05080e60af45e6cf22d420bdece385bb961d7c3a452)) and 200,000 yen borrowed against them ([0xa1834bff…87a392](https://api.carrytrade.fi/explorer/tx/0xa1834bff14c59ea06eb222a18e669a45ded9108cda3a1f9bb62b89d42187a392)), earning the euro rate of about 2.3% and paying the yen rate of about 0.6%.
 
 **The way back.** Burning `waEURS` on the L1 sends the unlock back over ICM and CCIP. The contracts and their tests cover it. It has not been run live: the return needs the signature of the L1's own validator, and the public signature aggregation service does not reach the managed node. A relayer that does, like the one of Builder Console, can carry it.
 
@@ -323,7 +324,7 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 | Price module: signatures, staleness, jump limit | ✅ Working | The checks are real. The values fed in are mocked, see below |
 | Server: API, indexer, leaderboard, explorer, RPC endpoint | ✅ Working | Deployed, address in section 7 |
 | USDC as the gas token | ✅ Working | Native token of the L1 |
-| Cross-chain rate token `waEURS` | 🟡 Partial | Aave's euro yield on Sepolia, wrapped, locked and minted on the L1. What is live is in section 3.4. The way back is written and tested, not run live |
+| Cross-chain rate token `waEURS` | ✅ Working | Aave's euro yield on Sepolia, wrapped, locked and minted on the L1 over CCIP and ICM, used as collateral there (section 3.4). The way back is written and tested, not run live |
 | Rate token and yen token | 🧪 Mocked | `mTRY` and `mJPY` are test tokens minted by the team. They stand in for a tokenized lira fund and a yen stablecoin |
 | Prices and yield | 🧪 Mocked | NAV and FX values are set and signed by the team's server with one key and moved from an admin endpoint. No Chainlink, Pyth or market data provider. The lira token's yield is a NAV that grows at a configured rate |
 | USDC supply | 🧪 Mocked | The USDC on the L1 is the chain's genesis supply, not Circle's USDC bridged from C-Chain |

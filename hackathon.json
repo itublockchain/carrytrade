@@ -144,7 +144,7 @@
       "chainId": 43113,
       "address": "0x5Ff17e4dFa558cDD5C762dCFF83B691f6D7bd08F",
       "deployTx": "0x60d13e9a62925e4f6c955f1d300aad315653f46032d202d2b3c14b3b4f816556",
-      "verified": false
+      "verified": true
     }
   ],
   "demoTransactions": [
@@ -182,6 +182,26 @@
       "what": "The account closes the position in one transaction and receives native USDC (CarryRouter.close)",
       "chainId": 818718,
       "txHash": "0x959ba601a23a09719abcf5f8cd10eac5c4fc1d8a89e5a541c84536e89cd91055"
+    },
+    {
+      "what": "The hub on C-Chain receives a lock of Aave euro shares over CCIP from Sepolia and passes it on over ICM",
+      "chainId": 43113,
+      "txHash": "0x698886231cdea261c173d5e4271be67aed6b29c21c821f88d80aaa6d5d5ac8ff"
+    },
+    {
+      "what": "The server delivers the Warp message to the L1 and the bridged rate token waEURS is minted",
+      "chainId": 818718,
+      "txHash": "0x7e58b2345edb0bf43917eeddb2838da88b674442dca2be0a2541c383105fda47"
+    },
+    {
+      "what": "2,000 waEURS, Aave euro yield bridged from Sepolia, are supplied as collateral in the yen market",
+      "chainId": 818718,
+      "txHash": "0xb66f3f9df3ce3f3b7c4ef05080e60af45e6cf22d420bdece385bb961d7c3a452"
+    },
+    {
+      "what": "200,000 yen are borrowed against the bridged collateral: a yen funded euro carry",
+      "chainId": 818718,
+      "txHash": "0xa1834bff14c59ea06eb222a18e669a45ded9108cda3a1f9bb62b89d42187a392"
     }
   ],
   "mocked": [
