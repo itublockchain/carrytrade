@@ -33,3 +33,7 @@ It is rate-limited to 60 requests per minute. It never executes anything; deploy
 11. Before declaring the project ready, run `node scripts/check-submission.mjs` and fix everything it reports.
 
 A filled-in example of the README is in `docs/EXAMPLE_README.md`, and of the manifest in `docs/example.hackathon.json`.
+
+## Web interface
+
+The interface lives in `web/`. Read [web/README.md](./web/README.md) before changing it: it lists the environment variables that switch it between the live testnet and a local chain or fork, how a new market or currency shows up, which parts are data and which are illustration, and how to check the transaction flow on anvil.
