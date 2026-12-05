@@ -26,7 +26,7 @@ Bu repo zincir tarafını, backend'i ve ikisinin ortak kitaplıklarını içerir
 | packages/abi | Yazıldı, yerel zincir adresleri dahil |
 | Sunucu | Yazıldı, demo senaryosu yerel zincirde uçtan uca geçiyor |
 | Fuji'de L1 | Kuruldu. Sözleşmeler dağıtıldı ve tohumlandı, demo senaryosu zincirde üst üste üç kez geçti. Ayrıntı aşağıda |
-| C-Chain köprüsü (ICTT) ve aktarıcı | Yapılmadı, adımlar `chain/README.md` içinde |
+| C-Chain köprüsü (ICTT) ve aktarıcı | Yapılmadı, adımlar `chain/README.md` (depo kökünde) içinde |
 | Canlı fiyat sağlayıcı | Bağlı değil, sunucuda yalnızca aktarım yolu var |
 
 ## Kurulum
@@ -77,9 +77,9 @@ anvil --balance 1000000
 ```
 
 ```sh
-# 2. Dağıtım ve tohumlama. Anahtarlar anvil'in herkesçe bilinen geliştirme anahtarlarıdır.
+# 2. Dağıtım ve tohumlama. Anahtar, anvil açılırken yazdırdığı ilk hesabın özel anahtarıdır.
 cd contracts
-export DEPLOYER_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+export DEPLOYER_KEY=<anvil'in ilk hesabının anahtarı>
 PRICE_SIGNER=0x70997970C51812dc3A010C7d01b50e0d17dc79C8 \
   forge script script/Deploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast --private-key $DEPLOYER_KEY
 SEED_LIQUIDATOR=0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC \
