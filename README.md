@@ -330,7 +330,7 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 | Prices and yield | 🧪 Mocked | NAV and FX values are set and signed by the team's server with one key and moved from an admin endpoint. No Chainlink, Pyth or market data provider. The lira token's yield is a NAV that grows at a configured rate |
 | USDC supply | 🧪 Mocked | The USDC on the L1 is the chain's genesis supply, not Circle's USDC bridged from C-Chain |
 | Pool and market liquidity | 🧪 Mocked | Seeded by the team from the deployer account |
-| Web interface | ❌ Not started | Not in this repository and not deployed |
+| Web interface | 🟡 Partial | In `web/`. Opening, closing and lending work against the live L1 through a browser wallet. Not deployed to a public URL yet |
 | USDC from C-Chain (ICTT) | 🟡 Partial | `Gateway` for ICTT transfers is written and tested with mocks. Not deployed. The cross-chain rate token above uses ICM directly |
 | Insurance fund and index token | 🟡 Partial | `GuaranteeVault` and `IndexVault` are written and tested, including invariants. Not deployed on the L1 |
 | Handover of roles to a multisig | 🟡 Partial | `Handover.s.sol` exists and is tested. On the L1 the deployer still holds every role |
