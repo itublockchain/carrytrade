@@ -14,14 +14,14 @@ Working name in the code and on chain: Carrywall. The L1 was created under that 
 | **Challenge / track** | Lending & Yield, Trading & Liquidity, DeFi Infrastructure & Risk |
 | **Short description** | On chain, a carry trade today means one pair: lira yield against a dollar loan, looped by hand. carrytrade.fi lists rate tokens of several currencies in isolated lending markets, lets the user pick the funding currency (dollar or yen), shows net carry, break-even exchange rate and liquidation price before signing, and opens or closes the position in one transaction. It runs on its own Avalanche L1 where gas is paid in USDC. |
 | **Repository** | https://github.com/itublockchain/carrytrade |
-| **Live demo** | TODO: the web interface is not deployed yet. The server it talks to is live: https://api.carrytrade.fi/health |
+| **Live demo** | https://carrytrade.fi (the interface; its server is https://api.carrytrade.fi) |
 | **Demo video** | TODO: not recorded yet |
 | **Pitch deck** | N/A |
 | **Network** | Own Avalanche L1 on Fuji: Carrywall, chain ID 818718 |
 | **L1 bonus claimed** | Yes, see [section 3.3](#33-own-avalanche-l1) |
 | **Tech stack** | Solidity 0.8.28, Foundry, OpenZeppelin, TypeScript on Node 26, viem, Express, SQLite, Docker |
 | **Team** | See [Team](#14-team) |
-| **Status** | Partially working. Contracts, server and the full flow (open, price move, liquidation, close) work end to end on the L1. Tokens and prices are mocked ([section 13](#13-what-works-what-does-not)). The web interface is not deployed yet. |
+| **Status** | Working end to end on the L1: interface, contracts, server, the full flow (open, price move, liquidation, close) and a rate token bridged in from Ethereum Sepolia. The lira and yen tokens and their prices are mocked ([section 13](#13-what-works-what-does-not)). |
 
 ## 2. Event partner technologies
 
@@ -168,9 +168,24 @@ carrytrade.fi is an exchange for interest rate differences. Rate tokens are coll
 
 ## 7. Demo
 
-TODO: screenshots of the web interface, once it is deployed.
+The carry builder: what is earned, what is borrowed, net carry, the exchange rate at which the position breaks even and the one at which it is liquidated, before anything is signed.
 
-**How to try it** without the interface, in under two minutes:
+![Carry builder](docs/assets/carry.jpg)
+
+Markets, with the live rate of every listed token, and the bridge page with the path of the euro token from Sepolia.
+
+![Markets](docs/assets/markets.jpg)
+
+![Bridge](docs/assets/bridge.jpg)
+
+**How to try it** in under two minutes:
+
+1. Open https://carrytrade.fi/carry. Without a wallet it already shows the lira rate against a dollar loan, net carry, the break-even sentence and the liquidation rate. Move the leverage slider - see all three follow.
+2. Open https://carrytrade.fi/markets - see the live rates, the euro token `waEURS` among them with the rate Aave pays on Sepolia.
+3. Open https://carrytrade.fi/bridge - see how `waEURS` reached the L1, with links to the lock on Sepolia, the relay on C-Chain and the token on the L1.
+4. Connect a wallet to open a position. The interface adds the L1 to the wallet. A position needs test USDC on the L1, for the equity and for gas. The L1 has no public faucet: the team sends test USDC to an address on request.
+
+Without a wallet, everything can also be checked on chain:
 
 1. Open the explorer: https://api.carrytrade.fi/explorer. It lists the contracts and the latest protocol events, read live from the L1.
 2. Open the position-opening transaction from section 3.2. One transaction emits the flash loan, the swap, `SupplyCollateral`, `Borrow` and `PositionOpened`.
@@ -330,7 +345,7 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 | Prices and yield | 🧪 Mocked | NAV and FX values are set and signed by the team's server with one key and moved from an admin endpoint. No Chainlink, Pyth or market data provider. The lira token's yield is a NAV that grows at a configured rate |
 | USDC supply | 🧪 Mocked | The USDC on the L1 is the chain's genesis supply, not Circle's USDC bridged from C-Chain |
 | Pool and market liquidity | 🧪 Mocked | Seeded by the team from the deployer account |
-| Web interface | 🟡 Partial | In `web/`. Opening, closing and lending work against the live L1 through a browser wallet. Not deployed to a public URL yet |
+| Web interface | ✅ Working | Deployed at https://carrytrade.fi: carry builder, positions, lending, markets, bridge and docs pages. Opening, closing and lending work against the live L1 through a browser wallet. Source in `web/` |
 | USDC from C-Chain (ICTT) | 🟡 Partial | `Gateway` for ICTT transfers is written and tested with mocks. Not deployed. The cross-chain rate token above uses ICM directly |
 | Insurance fund and index token | 🟡 Partial | `GuaranteeVault` and `IndexVault` are written and tested, including invariants. Not deployed on the L1 |
 | Handover of roles to a multisig | 🟡 Partial | `Handover.s.sol` exists and is tested. On the L1 the deployer still holds every role |
@@ -352,9 +367,9 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 | Name | Role in this project | GitHub | Contact (X / LinkedIn) |
 |---|---|---|---|
 | Feyyaz Numan Cavlak | Product, contracts, server, L1 | [feyyazcigim](https://github.com/feyyazcigim) | via GitHub |
-| barisbice1 | Web interface | [barisbice1](https://github.com/barisbice1) | via GitHub |
+| Barış Bice | Web interface | [barisbice1](https://github.com/barisbice1) | via GitHub |
 
-**After the hackathon:** TODO: whether the team keeps building and how much time it can give. The written plan continues with a test network league and a capped launch (next steps above).
+**After the hackathon:** The written plan continues with real price feeds, a test network league and then a capped launch (next steps in section 13).
 
 ## 15. Anything else
 

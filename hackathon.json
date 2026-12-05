@@ -17,7 +17,7 @@
       "role": "Product, contracts, server, L1"
     },
     {
-      "name": "barisbice1",
+      "name": "Barış Bice",
       "github": "barisbice1",
       "role": "Web interface"
     }
@@ -25,7 +25,7 @@
   "links": {
     "repository": "https://github.com/itublockchain/carrytrade",
     "demoVideo": "TODO: public link, 2.5 minutes at most",
-    "liveDemo": "TODO: deployed frontend URL",
+    "liveDemo": "https://carrytrade.fi",
     "pitchDeck": ""
   },
   "network": "l1",
