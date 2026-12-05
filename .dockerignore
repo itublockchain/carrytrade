@@ -1,7 +1,7 @@
 .git
 **/node_modules
+**/dist
 contracts
-web
 chain
 **/.env
 **/.env.*
