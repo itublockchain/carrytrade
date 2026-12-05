@@ -64,7 +64,7 @@ function Picker({
                   <Flag code={o.code} size={26} />
                   <span className="min-w-0 flex-1">
                     <span className={cx("block text-[14px]", !o.live && "text-muted")}>{c.name}</span>
-                    <span className="block text-[12px] text-faint">{o.live ? (o.token ?? c.token) : `${c.token} · planned`}</span>
+                    <span className="block text-[12px] text-faint">{o.token ?? c.token}</span>
                   </span>
                   <span className={cx("num text-[13px]", o.live ? "text-fg" : "text-faint")}>{(o.rate * 100).toFixed(1)}%</span>
                   {o.code === value && <Check size={14} className="text-accent" />}

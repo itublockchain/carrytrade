@@ -43,7 +43,7 @@ function FlagPick({
             <button
               key={c}
               onClick={() => onPick(c)}
-              title={`${CURRENCIES[c].name}${live[c].live ? "" : ", planned"}`}
+              title={`${CURRENCIES[c].name}`}
               aria-pressed={on}
               className={`relative grid size-10 place-items-center rounded-full transition-[transform,box-shadow] duration-300 hover:scale-110 active:scale-95 ${on ? "shadow-[0_0_0_2px_var(--bg),0_0_0_4px_var(--accent)]" : "opacity-70 hover:opacity-100"}`}
             >
@@ -202,7 +202,7 @@ function ResultCard({ pairKey, joined, carry, safe, earn, live }: { pairKey: str
             <motion.div key={pairKey} {...fade}>
               Safe until {earn} loses {(safe * 100).toFixed(1)}%
               <br />
-              {live ? "Live on the L1" : "Planned pair"}
+              {live ? "Live on the L1" : ""}
             </motion.div>
           </AnimatePresence>
         </div>

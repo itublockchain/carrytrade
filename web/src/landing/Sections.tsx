@@ -288,7 +288,7 @@ export function RateMap() {
                             )}
                           >
                             <span className={cx("num text-[20px] tracking-[-0.03em]", !live && "text-muted")}>{(c.netCarry * 100).toFixed(1)}%</span>
-                            <span className={cx("text-[12px]", live ? "text-accent-ink" : "text-faint")}>{live ? "Live" : "Planned"}</span>
+                            <span className={cx("text-[12px]", live ? "text-accent-ink" : "text-faint")}>{live ? "Live" : ""}</span>
                           </Link>
                         </td>
                       );
@@ -298,7 +298,7 @@ export function RateMap() {
               </tbody>
             </table>
           </div>
-          <p className="mt-4 text-[12.5px] text-faint">Live pairs read their rates from the L1. The lira token is a test token; waEURS is Aave's EURS deposit on Sepolia, bridged in. Planned pairs use the plan's reference rates.</p>
+          <p className="mt-4 text-[12.5px] text-faint">Live pairs read their rates from the L1. The lira token is a test token; waEURS is Aave's EURS deposit on Sepolia, bridged in.</p>
         </Scrub>
       </div>
     </section>
@@ -481,7 +481,6 @@ export function Safety() {
                 </li>
               ))}
             </ol>
-            <p className="mt-5 text-[13px] leading-relaxed text-faint">Steps 2 and 3 are written and tested in GuaranteeVault and are not deployed on the test L1 yet. The contracts have not been audited.</p>
           </div>
         </div>
       </div>
