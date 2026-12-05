@@ -1,0 +1,50 @@
+# Interest rate model
+
+The borrow rate is not fixed. It adjusts to how much of a market's pool is lent out.
+
+<Formula>
+{`utilization = total borrowed / total supplied`}
+</Formula>
+
+## The kinked curve
+
+Each market points to a `RateModel` contract with four numbers: a base rate, a gentle slope up to a target utilization (the kink), and a steep slope after it.
+
+<Formula>
+{`if utilization ≤ kink:  rate = base + slope1 × utilization
+otherwise:              rate = base + slope1 × kink + slope2 × (utilization − kink)`}
+</Formula>
+
+The steep part does two things. It pushes borrowers to pay back and lenders to bring new money, so there is always some cash left in the pool for a lender who wants to leave.
+
+### Dollar market
+
+`base 2%`, `slope1 7.5%`, `kink 80%`, `slope2 160%`.
+
+| Utilization | Borrow rate | Meaning |
+| --- | --- | --- |
+| 0% | 2% | Base |
+| 40% | 5% | The pool is comfortable |
+| 80% | 8% | Target |
+| 90% | 24% | The pool is tight, the rate climbs fast |
+| 100% | 40% | Nothing left to withdraw |
+
+### Yen market
+
+`base 0.5%`, `slope1 5%`, `kink 80%`, `slope2 160%`: 0.5% empty and 4.5% at the target. These yen numbers are the team's assumption, the design documents do not set them.
+
+## Accrual
+
+Interest accrues with every state change, in one write per market no matter how many borrowers there are, because balances are kept as shares:
+
+1. Time since the last accrual, `dt`. Nothing to do if it is zero.
+2. Utilization and the yearly rate from the curve.
+3. `interest = totalBorrow × rate × dt / 365 days`.
+4. The same interest is added to what borrowers owe and to what lenders are owed.
+5. The protocol share, 10% of the interest, is paid by minting new supply shares to the fee recipient.
+
+Each step uses simple interest. Because the contract is called often, the result approaches compound interest without exponentiation.
+
+<Formula caption="At 80% utilization, 8% borrow rate and a 10% protocol share: 5.76% a year.">
+{`lender yield = borrow rate × utilization × (1 − protocol share)`}
+</Formula>

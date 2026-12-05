@@ -1,0 +1,112 @@
+# Opening a position from code
+
+This is what the interface does when you press Open, step by step, with viem. The repository's scenario script, `server/scripts/smoke.ts`, does the same against the live server.
+
+## 1. Read the market and a fresh price
+
+```ts
+const API = "https://api.carrytrade.fi";
+const d = getDeployment(818718);
+
+const markets = await fetch(`${API}/markets`).then((r) => r.json());
+const market = markets.find((m) => m.id === d.marketLiraUsdc);
+
+// right before the transaction, never cached
+const price = await fetch(
+  `${API}/price?tokens=${market.collateral.address},${market.debt.address}`,
+).then((r) => r.json());
+```
+
+## 2. From leverage to a borrow amount
+
+```ts
+const equity = parseWad("200");          // native USDC sent with the call
+const priceDebt = BigInt(price.prices[market.debt.address].price);
+const borrowAmount = borrowAmountForLeverage(equity, 2n * WAD, priceDebt);
+```
+
+## 3. Let the router act for you, once
+
+```ts
+const approved = await publicClient.readContract({
+  address: d.marketEngine, abi: marketEngineAbi,
+  functionName: "isOperator", args: [account, d.carryRouter],
+});
+if (!approved) {
+  await wallet.writeContract({
+    address: d.marketEngine, abi: marketEngineAbi,
+    functionName: "setOperator", args: [d.carryRouter, true],
+  });
+}
+```
+
+The position is recorded at your address in `MarketEngine`, not in the router. If the router is ever replaced, you approve the new one and your positions stay where they are.
+
+## 4. Simulate, then set the slippage floor
+
+```ts
+const params = {
+  marketId: d.marketLiraUsdc,
+  borrowAmount,
+  minCollateralOut: 0n,
+  deadline: Math.floor(Date.now() / 1000) + 900,
+  priceUpdate: price.payload,
+};
+const sim = await publicClient.simulateContract({
+  address: d.carryRouter, abi: carryRouterAbi,
+  functionName: "open", args: [params], value: equity, account,
+});
+params.minCollateralOut = (sim.result * 995n) / 1000n;   // 0.5% slippage
+```
+
+If the simulation reverts, decode the error with `errorsAbi` and show it instead of sending.
+
+## 5. Send with gas headroom
+
+```ts
+const estimate = await publicClient.estimateContractGas({
+  address: d.carryRouter, abi: carryRouterAbi,
+  functionName: "open", args: [params], value: equity, account,
+});
+const gas = (estimate * 3n) / 2n + 100_000n;
+
+const hash = await wallet.writeContract({
+  address: d.carryRouter, abi: carryRouterAbi,
+  functionName: "open", args: [params], value: equity, gas,
+});
+await publicClient.waitForTransactionReceipt({ hash });
+```
+
+<Note title="Why the headroom">
+The L1 only makes a block when a transaction arrives. An estimate runs at the time of the last block, where no time has passed, so interest accrual is a no-op in the simulation. The real transaction lands later, accrues interest and needs more gas. Unused gas is not paid for, so the headroom costs nothing.
+</Note>
+
+## Closing
+
+```ts
+const params = {
+  marketId: d.marketLiraUsdc,
+  repayShares: maxUint256,   // the whole debt
+  collateralIn: maxUint256,  // all of the collateral
+  minUsdcOut: 0n,
+  deadline: Math.floor(Date.now() / 1000) + 900,
+  priceUpdate: (await getPrice()).payload,
+};
+const sim = await publicClient.simulateContract({ /* close, params */ });
+params.minUsdcOut = (sim.result * 995n) / 1000n;
+```
+
+For a partial close, pass a share of your borrow shares and a share of your collateral instead of `maxUint256`. What is left after repaying arrives as native USDC.
+
+## Errors worth handling
+
+| Error | Sentence to show |
+| --- | --- |
+| `StalePrice` | The price could not be refreshed, try again in a few seconds |
+| `Unhealthy` | This leverage is above the market's current loan-to-value |
+| `Slippage` | The price moved past the slippage limit |
+| `Expired` | The deadline passed |
+| `InsufficientLiquidity` | The pool or market does not have enough liquidity |
+| `BorrowCapExceeded` | The market's borrow cap would be exceeded |
+| `MarketPaused` | New borrowing is paused. Repaying still works |
+| `JumpTooLarge` | A price moved more than the jump limit in one update |

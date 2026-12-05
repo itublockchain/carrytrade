@@ -1,0 +1,47 @@
+# Roadmap
+
+Each phase has one question, one experiment that answers it, and one pass criterion. The next phase does not start until the criterion is met.
+
+| Phase | Length | Question | Experiment | Pass criterion |
+| --- | --- | --- | --- | --- |
+| 0. Validation | 2 weeks | Does anyone want a second currency and a second funding unit? | Talks with Brix and Etherfuse, interviews with 10 wiTRY loopers and 3 curators | Written interest from at least one issuer, 6 of 10 users want a second currency |
+| 1. Hackathon demo | The hackathon | Is the carry builder understood at first sight? | A test L1, two sample rate tokens, two funding units, a live break-even | Someone who has never seen it opens a position in 60 seconds |
+| 2. Test network and league | 6 to 8 weeks | Do people come back? | Real price feeds, a weekly carry league with play money | 500 wallets, 100 of them active three weeks in a row |
+| 3. Capped mainnet | 3 months | Does real money come, and does the system run clean? | Peso and real tokens, USDC funding, a 2 million dollar total cap, an audit | The cap fills, bad debt stays at zero |
+| 4. Expansion | 6 months | Does the multi-currency thesis hold? | Lira, JPYC and EURC, native minting, the carry index | 25 million dollars of open positions, 20% of funding not in dollars |
+| 5. Synthetic rates | Ongoing | Can currencies without a token be listed? | A synthetic rate token pilot in one currency | Its price stays within 1% of the real fund value |
+
+## Where it stands
+
+Phase 1 is built. Lending markets, the one transaction router, liquidations and the price module run on the L1 with test tokens and demo prices. The web interface, the explorer and the API are up. The cross-chain path, the guarantee vault and the index vault are written and tested but not deployed.
+
+## Order of entry
+
+1. **Start with the peso and the real.** Etherfuse tokens move freely on secondary markets, so they can come in with lock and mint without waiting for the issuer.
+2. **Bring the lira through a partnership.** Brix mints and redeems through an allow list. The goal is Brix minting natively on the L1 and becoming a validator.
+3. **Diversify funding.** USDC from day one, then JPYC and EURC.
+4. **Open the index last,** once at least three currencies have depth.
+
+## The north star
+
+The main metric is the dollar size of open carry positions, not TVL: idle collateral does not show the product works.
+
+| Metric | Phase 3 target | Phase 4 target |
+| --- | --- | --- |
+| Open carry positions | 2 million dollars | 25 million dollars |
+| Listed yield currencies | 2 | 4 |
+| Listed funding currencies | 1 | 3 |
+| Share of non-dollar funding | None | 20% |
+| Weekly active position holders | 200 | 2,000 |
+| Issuers who are validators | 1 | 3 |
+| Bad debt | Zero | Below the insurance fund |
+
+## Open research questions
+
+| Question | How it is answered | Phase |
+| --- | --- | --- |
+| How reliable is the weekend FX price? | Measure the deviation of the hybrid feed on past data | 2 |
+| Who buys the collateral in a liquidation? | Compare the issuer's redemption window with on-chain pool depth | 2 |
+| How are permissioned tokens wrapped? | Try a permissioned pool with the issuer and a chain level access list | 3 |
+| How are index weights set? | Race equal, rate weighted and volatility weighted baskets on past data | 4 |
+| Who is the counterparty of a synthetic rate token? | Talk to exporters and fintechs with debt in that currency | 5 |

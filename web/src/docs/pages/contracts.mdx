@@ -1,0 +1,58 @@
+# Contracts and addresses
+
+All contracts are on the Carrywall L1, chain id `818718`. They were deployed on 5 December 2026 with `contracts/script/Deploy.s.sol`. The broadcast record with every transaction is in the repository at `contracts/broadcast/Deploy.s.sol/818718/run-latest.json`.
+
+No public explorer indexes this L1, and no explorer on it verifies source. The project's server serves a small read-only explorer at `https://api.carrytrade.fi/explorer`. The source is in `contracts/src` and the compiler settings in `contracts/foundry.toml`.
+
+## Contracts
+
+| Contract | What it does | Address |
+| --- | --- | --- |
+| `CarryRouter` | Opens and closes a leveraged position in one transaction | `0xf27a837b4F9487D8CBcfC96614d0342216a7AC1b` |
+| `MarketEngine` | Isolated lending markets, liquidation, flash loans | `0x61B1d124D3CD912aD3b9Abb04f6319E7692484E6` |
+| `SwapPool` | Swaps at the oracle price with a fee | `0xA82d68f2DbB404656E1A1d0afc743Da7d5f0ADda` |
+| `PriceModule` | Signed NAV and FX updates, staleness, jump limit | `0x4283a4bc39Dd18fBd8A03065094312828B8fF7B4` |
+| `Registry` | Roles, token cards, mint caps | `0x031AEe017de0b183F9dc2a41e6746793166Db17a` |
+| `RateModel`, dollar | Kinked curve of the dollar market | `0x596f568099DD78ac5Ce6f5c3260315A7D25e105e` |
+| `RateModel`, yen | Kinked curve of the yen market | `0x6C30c995a77D74907d17017E663D257b646bFa80` |
+| `WUSDC` | Wraps the L1's native USDC as an ERC-20 | `0x5Ff17e4dFa558cDD5C762dCFF83B691f6D7bd08F` |
+| `MockYieldToken` (mTRY) | Test lira rate token, collateral of both markets | `0x2165904d5EA328478aa833a0E0fD0646129D5d45` |
+| `MockFundingToken` (mJPY) | Test yen stablecoin, funding of the yen market | `0xc4b178Da7a5E8A1312f6648d870aeFE70A4eF05f` |
+| `Multicall3` | Batched reads for the interface and the server | `0x302616ee0951a5E34e52A81C8d9c8A09A67211E5` |
+
+## Market and pool ids
+
+| Id | Value |
+| --- | --- |
+| Lira / USDC market | `0xab9a5a75791d4d2e92fb8169f299f412555b42bab301d50de7d7e2ace83997ae` |
+| Lira / yen market | `0x18ce910aaa7d74976784c0eeda001bfc6f4e572f1e34209def5c5d4cd244dfe0` |
+| Lira pool | `0xab9a5a75791d4d2e92fb8169f299f412555b42bab301d50de7d7e2ace83997ae` |
+| Yen pool | `0x0c57c67896a9a518d12013c6419047b3aaad245117c6cf903dd12a6f2813f606` |
+
+## Feed ids
+
+| Feed | Id |
+| --- | --- |
+| Lira fund value | `0x6b03d4ad64b50cd57aa3c0036ec4e620a0aed9cad4ee17bfb62872d9c42070a4` |
+| TRY exchange rate | `0xd05be4ad325266f5e776cd919d1f2d0ae9537b8bb6380445a824861c1224de90` |
+| JPY exchange rate | `0x95a04f407ebcb721428bbbfa3bc4a725f518914fc567b50f6df2f9aebdecf7e5` |
+
+All addresses and ids are also exported by `@carrywall/abi` and in `packages/abi/addresses/818718.json`.
+
+## Roles
+
+| Role | What it can do | Who holds it today |
+| --- | --- | --- |
+| Owner | Grants roles, sets the fee recipient, lifts pauses | Deployer account |
+| Curator | Opens markets and pools, sets risk parameters and caps | Deployer account |
+| Guardian | Only pauses. Cannot unpause or change parameters | Deployer account |
+| Minter | Calls the registry's mint accounting | The test tokens |
+| Price signer | No on-chain rights. Only its signature is recognised | The server's demo key |
+
+<Warning>
+The handover script that moves the owner and curator roles to a multisig (`Handover.s.sol`) exists and is tested, but has not been run on the L1. Every role is still held by the deployer account.
+</Warning>
+
+## Written, not deployed
+
+`GuaranteeVault`, `IndexVault`, `Gateway`, `AccessList`, and the cross-chain path `AaveWrapper`, `SourcePortal`, `HubRelay`, `L1Portal` and `BridgedToken`. They are covered by the test suite and are not on the L1.

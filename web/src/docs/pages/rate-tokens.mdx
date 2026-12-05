@@ -1,0 +1,55 @@
+# Rate tokens
+
+A rate token represents an interest-bearing asset in one currency, such as a tokenized money market fund or treasury bill. Its value in its own currency grows every day by that currency's interest rate.
+
+## Price is NAV times FX
+
+A rate token's dollar price cannot be read from one place, because it depends on two different things:
+
+- the **fund value** (NAV): what one token is worth in its own currency, and
+- the **exchange rate** (FX): what one unit of that currency is worth in dollars.
+
+The price module takes both and multiplies them.
+
+<Formula caption="Both feeds are 1e18 scaled on chain.">
+{`price = nav × fx`}
+</Formula>
+
+For example, a lira rate token with a fund value of 1.20 lira, at 48 lira per dollar:
+
+<Formula>
+{`fx    = 1 / 48 = 0.020833 dollars per lira
+price = 1.20 × 0.020833 = 0.025 dollars`}
+</Formula>
+
+The next day the fund value grows a little with interest. If the exchange rate does not move, the dollar price grows by the same amount. If the lira weakens, the dollar price falls. The gain and the risk of a carry trade are the difference between these two movements.
+
+## One token format
+
+Some rate tokens keep a fixed token count and grow in value per token. Others keep a fixed value per token and grow in count. The markets only accept the first kind, because collateral accounting is much simpler when balances do not change on their own. A token whose count grows is first wrapped in a vault whose share value grows, and the share circulates on chain.
+
+## Identity card
+
+Every token has a card in the `Registry` contract: issuer, currency, how it reaches the chain, whether it is permissioned, its mint cap, how much is minted, and its daily inflow cap. The registry rejects tokens with fees on transfer, tokens whose balances change on their own, and tokens without 18 decimals.
+
+## How tokens reach the chain
+
+| Model | Where the original sits | What the token on the L1 is | Whom you trust | When |
+| --- | --- | --- | --- | --- |
+| Lock and mint | Locked in a vault on the source chain | A one to one copy of the locked token | The bridge and the vault | First integrations, freely transferable tokens |
+| Native mint | In the issuer's reserve | A token the issuer mints directly on the L1 | The issuer and its bond | Once the issuer is a validator |
+| Synthetic | Never comes on chain | A token that tracks NAV and FX | The counterparty's collateral | Currencies without a token. Research only |
+
+## Candidates
+
+| Token | Currency | Issuer | Reference yield | On chain today |
+| --- | --- | --- | --- | --- |
+| wiTRY | Turkish lira | Brix | Policy rate, 37% | About 9 million dollars, Ethereum and MegaETH |
+| TESOURO | Brazilian real | Etherfuse | About 12.1% | 0.5 to 0.8 million dollars |
+| CETES | Mexican peso | Etherfuse | About 5.5% | 4.0 to 5.4 million dollars |
+
+<Warning title="Live today">
+The only rate token on the L1 today is `mTRY`, a test token minted by the team that stands in for a tokenized lira fund. Its fund value grows at a configured 37% a year, signed by the demo server.
+</Warning>
+
+The repository also contains a cross-chain path for yield-bearing tokens: an `AaveWrapper` turns a growing Aave aToken into fixed-count shares on the source chain, `SourcePortal` locks them and sends a CCIP message to `HubRelay` on C-Chain, which passes it over Avalanche ICM to `L1Portal`, which mints a `BridgedToken` within the registry's caps. It is tested on forks of the real Aave, CCIP and Teleporter contracts and is not live.

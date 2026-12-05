@@ -1,0 +1,37 @@
+# Funding currencies
+
+The funding currency is the one you borrow. Lenders deposit it into a market, borrowers draw it against their rate tokens, and the interest borrowers pay goes to the lenders.
+
+## The three funding currencies of the plan
+
+| Token | Currency | Why it matters | Status |
+| --- | --- | --- | --- |
+| USDC | US dollar | Default funding, deepest liquidity, and the L1's gas token | Live as the L1's native USDC, wrapped as `WUSDC` inside contracts |
+| JPYC | Japanese yen | The classic funding currency of the carry trade. Minted natively on Avalanche | Live as the test token `mJPY` |
+| EURC | Euro | A second low-rate funding option | Planned |
+
+JPYC is the yen stablecoin minted natively on Avalanche, held by about 23,000 wallets as of May 2026. Yen-funded carry could be offered on chain here first.
+
+## Native USDC and WUSDC
+
+USDC is the native coin of the L1, not an ERC-20, so contracts cannot pull it with `transferFrom`. Inside the contracts it is wrapped as `WUSDC`. The rule is simple:
+
+- you send native USDC and receive native USDC,
+- only WUSDC moves between contracts,
+- the router wraps and unwraps, so you never see WUSDC.
+
+When you lend in the dollar market directly, the app wraps your USDC first, then supplies it, and unwraps it again when you withdraw.
+
+## Borrowing a non-dollar currency
+
+The flow is the same. The router borrows yen instead of WUSDC, swaps it to WUSDC and then into the rate token, all in the same transaction.
+
+Your debt is now in yen. If the yen strengthens against the dollar, your debt grows in dollar terms and the health factor falls, even if the lira does not move. The price module therefore prices both sides of every market, the collateral and the debt.
+
+## Lenders
+
+A lender takes no exchange rate risk: the claim is in the same currency that was deposited. The risk is bad debt, a loss left after a liquidation could not cover a borrower's debt. Bad debt stays in the market where it happened, see [Isolated markets and losses](/docs/concepts/isolation).
+
+<Formula caption="At 80% utilization, an 8% borrow rate and a 10% protocol share, a lender earns 5.76% a year.">
+{`lender yield = borrow rate × utilization × (1 − protocol share)`}
+</Formula>

@@ -1,0 +1,50 @@
+# Carry Index
+
+The carry index is for people who want the world's high rates without building a position. One token holds a basket of rate tokens from high-rate currencies. A curator sets the weights and rebalances every month. You put in dollars and hold the basket.
+
+<Warning title="Not live">
+`IndexVault` is written and tested, including invariants, but not deployed. Nothing on this page can be used yet.
+</Warning>
+
+## How it works
+
+The index vault is an ERC-4626 vault. Its asset is WUSDC, its share is the index token. It does not borrow and uses no leverage, so it has no liquidation risk.
+
+<Formula>
+{`share price = dollar value of all tokens in the vault / shares outstanding`}
+</Formula>
+
+Each token's dollar value comes from the price module. The share price rises as interest accrues and falls when the currencies in the basket lose value against the dollar.
+
+| | Deposit | Withdraw |
+| --- | --- | --- |
+| 1 | You deposit USDC | You return your shares |
+| 2 | The vault swaps it into the basket by weight | The vault sells the tokens behind your shares |
+| 3 | The vault mints shares at the current share price | The vault sends you USDC and burns the shares |
+
+On a large withdrawal you can take the tokens themselves instead of USDC, so the vault does not push a large sale through the pools.
+
+## An example basket
+
+| Currency | Weight | Reference rate | Contribution |
+| --- | --- | --- | --- |
+| Turkish lira | 40% | 37% | 14.8 points |
+| Brazilian real | 35% | 12.1% | 4.2 points |
+| Mexican peso | 25% | 5.5% | 1.4 points |
+| Total | 100% | | 20.4% |
+
+20.4% is the basket's yearly yield in the local currencies. In dollars it is lower or higher by however each currency moves against the dollar. The weights are an example.
+
+## Rules
+
+| Rule | Value |
+| --- | --- |
+| Schedule | Once a month |
+| Extra rebalance | When a weight drifts more than 5 points from its target |
+| Weight change | The curator proposes, it takes effect after 48 hours |
+| Single currency cap | 40% |
+| Management fee | 0.5% a year, taken daily through the share price, not by a separate transaction |
+
+## Later
+
+In a later step the index share could itself be accepted as collateral. A diversified basket moves less than a single currency, which might allow a higher loan-to-value. This is an open research question.

@@ -1,0 +1,66 @@
+# Architecture
+
+The whole system fits in five sentences:
+
+1. The chain is an EVM-compatible Avalanche L1. Gas is paid in USDC, and the validators are meant to be the team and the issuers.
+2. Rate tokens come from outside chains to C-Chain first, then to the L1 over Avalanche's native messaging.
+3. Every token's dollar price is computed from two feeds: the fund value and the exchange rate.
+4. Every collateral and debt pair is its own market. You post a rate token and borrow another currency.
+5. If there is a loss, liquidation, the insurance fund and the issuer bond step in, in that order.
+
+## Components
+
+| Component | Job | Contract | Status |
+| --- | --- | --- | --- |
+| Market engine | Collateral, debt, interest, liquidation and flash loans of every market | `MarketEngine` | Live |
+| Carry router | Builds and unwinds a position in one transaction | `CarryRouter` | Live |
+| Price module | Verifies signed NAV and FX updates, multiplies them, checks age and jumps | `PriceModule` | Live |
+| Swap pools | Trades rate tokens and funding units at the oracle price | `SwapPool` | Live |
+| Registry | Token identity cards, caps and the protocol's roles | `Registry` | Live |
+| Rate models | Kinked borrow rate curves, one per market | `RateModel` | Live, two curves |
+| Bridge | Carries rate tokens from their source chain and enforces mint caps | `SourcePortal`, `HubRelay`, `L1Portal`, `Gateway` | Live for waEURS (Sepolia to the L1). `Gateway` for ICTT is not deployed |
+| Guarantee vault | Issuer bonds and the insurance fund | `GuaranteeVault` | Written and tested, not deployed |
+| Index vault | A basket of rate tokens in one share token | `IndexVault` | Written and tested, not deployed |
+
+## How a position is built
+
+```
+user ──open(value: USDC)──▶ CarryRouter
+                               │ 1. PriceModule.update(packet)
+                               │ 2. WUSDC.deposit()
+                               │ 3. MarketEngine.flash(debt, amount)
+                               │      └▶ onFlash
+                               │          4. SwapPool: debt → WUSDC (if not WUSDC)
+                               │          5. SwapPool: WUSDC → rate token
+                               │          6. MarketEngine.supplyCollateral(for user)
+                               │          7. MarketEngine.borrow(for user, to router)
+                               │ 8. flash loan pulled back
+                               ▼
+                    position at the user's address
+```
+
+## Why it is split this way
+
+- **Money sits in one place.** All collateral and all lending pools are inside `MarketEngine`. There is one place to audit and protect.
+- **The router holds nothing.** No tokens remain in it after a transaction. A faulty router can be replaced without touching positions, because positions live at the user's address. Anything left over is sent back to the user.
+- **Prices enter through one door.** Both the markets and the pools read the same `PriceModule`. They cannot see different prices.
+- **Rate curves are separate contracts.** The yen market and the dollar market can use different curves without changing the engine.
+- **Nothing is upgradeable.** There are no proxies. Parameters change through roles held in `Registry`.
+
+## Off chain parts
+
+The server does three things that cannot be done on chain: it signs prices (in demo mode), watches positions and liquidates, and indexes events into SQLite for history and the league. It also serves the API, a small read-only explorer and the RPC endpoint wallets use.
+
+The indexer starts from the last processed block after a restart. If its database is deleted, it rebuilds from the first block. The chain is always the source of truth.
+
+## The chain
+
+| Setting | Choice | Why |
+| --- | --- | --- |
+| Virtual machine | Subnet-EVM | Works with Ethereum tooling. Allow lists and native minting are built in precompiles |
+| Gas token | USDC, native, 18 decimals | The user holds one asset |
+| Contract deployment | Allow listed | Only reviewed contracts run. A permissioned token cannot be wrapped by a contract that ignores its rules |
+| Sending transactions | Open | Anyone can use the open pools |
+| Validators | Planned: five permissioned validators (team, issuers, an infrastructure partner) | Today: one managed node on Builder Console, Proof of Authority |
+
+Cross-chain messages to the L1 would need four of the five planned validators to sign, because a message is accepted only when 67% of the weight signs it.

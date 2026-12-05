@@ -1,0 +1,35 @@
+# Security and risks
+
+<Warning title="Not audited">
+The contracts have not been audited. Slither was run over `contracts/src` and its findings were read one by one. That is not an audit. Do not put real value into this system.
+</Warning>
+
+## How each risk is handled
+
+| Risk | How it is handled |
+| --- | --- |
+| Reentrancy | `nonReentrant` on every state-changing function of `MarketEngine` and `SwapPool`. The router has its own lock and only accepts the flash callback from the engine while its own call is open. `flash` pulls the loan back with `transferFrom` before it returns |
+| Oracle manipulation and stale prices | Updates are signed over chain id, module and observation. Future timestamps revert. One update cannot move a feed past its jump limit. FX goes stale after 10 minutes in market hours and 60 outside them, NAV after 36 hours. Borrowing and liquidation need a fresh price, repaying does not. Off hours, new borrowing gets a 10 point haircut |
+| Liquidation and bad debt | Borrowing up to 65% of collateral, liquidation at 72%. A liquidation closes at most half the debt and pays an 8% premium. Parameters are validated so the premium always fits inside the collateral. Debt left after collateral is gone is written off inside that market only |
+| Access control | Roles live in `Registry`. The guardian can only pause, only the owner unpauses. A pause stops new borrowing and swaps, never withdrawals or repayments. Nothing is upgradeable |
+| Decimals and rounding | Every listed token has 18 decimals and the registry rejects others. Shares and amounts always round in the protocol's favour. The TypeScript math and the contracts are tested against the same scenario table |
+| Front-running | `open` and `close` carry a minimum output and a deadline. The pool trades at the oracle price, so its reserves cannot be pushed around to sandwich a swap |
+| Share inflation | Virtual shares and assets (1e6 to 1) in the lending markets' share accounting. Donations to the engine or the router do not change share prices |
+
+## Tests
+
+The repository runs 303 Foundry tests (unit, fuzz, invariant and the shared scenario table) and 44 TypeScript tests. Every function that moves funds has tests for the success and the failure path, and line coverage of `contracts/src` is 100%. The server's end-to-end test deploys the contracts to a local chain and plays the whole demo against the real API.
+
+Invariants checked after random sequences of actions include: total borrowed never exceeds total supplied in a market, the engine always holds what it owes, borrowing and withdrawing collateral never leave a position outside its loan-to-value, accrual never lowers the value of a supply share, liquidation never lowers a position's health factor, and the router's balance is zero after every transaction.
+
+## Known limits
+
+- **One price signer.** On the test network one key held by the team's server signs all prices. Before any real value, prices must come from an independent provider or several signers.
+- **Latency arbitrage.** The pool trades at the last signed price. Whoever sees a new price before the chain does can trade against the old one, and liquidity providers pay for it. The pool fee is the only brake today.
+- **Jump limit without confirmation.** A real large move is blocked until it has been walked there in steps.
+- **Liquidation premium.** Without the guarantee vault connected, the whole premium goes to the liquidator.
+- **Bad debt.** It falls only on that market's lenders. If nearly all of a market's supply were written off, the share ratio would break and the market could close to new supply.
+- **Dust positions.** A liquidation closes at most half the debt, and half of a very small debt can round to zero.
+- **One validator.** The L1 runs on one managed node that expires on 12 December 2026. Its RPC refuses bursts, which is why wallets go through the server's `/rpc`.
+- **Blocks on demand.** The L1 only makes blocks when transactions arrive, so gas estimates run at the time of the last block and come out too low. Senders add headroom.
+- **Roles not handed over.** The deployer account still holds every role.

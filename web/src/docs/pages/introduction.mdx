@@ -1,0 +1,43 @@
+# Introduction
+
+carrytrade is an exchange for interest rate differences. You hold a token that earns one currency's interest rate, borrow a different currency against it, and the whole leveraged position opens in one transaction.
+
+Before you sign, the interface shows three numbers: the **net carry** you earn while the exchange rate stays put, the **break-even** move of the exchange rate that would cancel it, and the **liquidation distance**. Next to every position sits one sentence anyone can read:
+
+> You are in profit unless the lira loses more than 24.8% a year against the dollar.
+
+## Why it exists
+
+Off chain, the carry trade is one of the largest trades there is. Market estimates put the stock of lira carry positions alone between 40 and 51 billion dollars. On chain, the same trade was about 106 million dollars in August 2026, spread over three protocols and almost all of it in one currency. Four things are missing:
+
+- **One pair.** You can earn the lira rate and borrow dollars. There is no market where a rate token is collateral for a yen or euro loan.
+- **Scattered tokens.** Rate tokens of different currencies live on different chains.
+- **A manual loop.** Leverage means buy, deposit, borrow, swap and repeat, several transactions per round.
+- **No view of the risk.** Nothing shows how far the exchange rate can move before the position loses money or is liquidated.
+
+## What it does
+
+1. You pick the rate to earn and the currency to borrow, for example the lira rate against a dollar loan or a yen loan, and a leverage.
+2. You see net carry, break-even and liquidation distance. The numbers come from the same formulas the contracts use.
+3. One transaction, `CarryRouter.open`, takes a flash loan, swaps into the rate token at the oracle price, supplies it as your collateral, borrows the funding currency in your name and repays the flash loan.
+4. Interest accrues every second. If the exchange rate moves too far against you, a liquidator repays part of the debt and takes collateral at a premium.
+5. `CarryRouter.close` unwinds the position in one transaction and pays you out in USDC.
+
+The difference to every other product: **you choose the funding currency**, not only the yield currency.
+
+## Where it runs
+
+carrytrade runs on its own Avalanche L1, Carrywall, chain id `818718`. USDC is the native token of the chain, so a position is funded in USDC and its gas is paid in USDC. You never need a second asset.
+
+<Warning title="This is a test network">
+The tokens on the L1 today are test tokens (`mTRY`, a mock lira rate token, and `mJPY`, a mock yen). Prices are signed by the team's demo server, and pool and market liquidity is seeded by the team. The contracts are not audited. Nothing here holds real value.
+</Warning>
+
+## Start here
+
+<Cards>
+  <Card to="/docs/getting-started/quickstart" title="Quickstart">Add the network and open a first position in a few minutes.</Card>
+  <Card to="/docs/getting-started/how-carry-works" title="How a carry trade works">The trade in plain words, with a worked example.</Card>
+  <Card to="/docs/concepts/carry-math" title="The three numbers">Net carry, break-even and liquidation, with formulas.</Card>
+  <Card to="/docs/developers/api" title="API reference">Markets, positions and prices over HTTP.</Card>
+</Cards>

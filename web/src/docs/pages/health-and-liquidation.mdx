@@ -1,0 +1,77 @@
+# Health factor and liquidation
+
+## Health factor
+
+One number tells how far a position is from liquidation.
+
+<Formula>
+{`healthFactor = collateralValue × lltv / debtValue`}
+</Formula>
+
+Above 1 the position is safe. Below 1 anyone can liquidate it. Collateral is always valued rounding down and debt rounding up, so the rounding never works against the protocol.
+
+Here is one position at three moments, in the lira market with a 72% liquidation threshold:
+
+| Moment | Collateral value | Debt | Health factor | State |
+| --- | --- | --- | --- | --- |
+| Opening | 20,000 dollars | 10,000 dollars | 1.44 | Safe |
+| The lira lost 20% against the dollar | 16,000 dollars | 10,000 dollars | 1.15 | Safe, the app warns |
+| The lira lost 31% | 13,800 dollars | 10,000 dollars | 0.99 | Can be liquidated |
+
+With this collateral at most 13,000 dollars could be borrowed, 65% of 20,000. The 7 points between the 65% loan-to-value and the 72% liquidation threshold are a buffer, so a position cannot be liquidated the moment it opens.
+
+If the debt is yen or euro, its dollar value moves too. A stronger funding currency makes the debt bigger in dollars and lowers the health factor.
+
+## Liquidation price
+
+The dollar price of the collateral token at which liquidation starts:
+
+<Formula>
+{`liqPrice = debtValue / (collateral × lltv)`}
+</Formula>
+
+With the lira token at 0.025 dollars, 800,000 tokens of collateral, 10,000 dollars of debt and a 72% threshold, `liqPrice` is 0.01736 dollars, about 31% below today. The app also expresses it as an exchange rate: the number of lira per dollar at which you are liquidated.
+
+## What a liquidation does
+
+When the health factor is below 1, anyone may repay part of the debt and take collateral at a discount.
+
+| Rule | Value | Why |
+| --- | --- | --- |
+| Close factor | At most half the debt per liquidation | The owner does not lose more collateral than needed |
+| Premium | 5% to 8% by currency, 8% for the lira | Pays the liquidator's exchange rate risk and swap cost |
+| Fresh price | Every liquidation needs a fresh price | Nobody can liquidate on a stale price |
+
+### Worked example
+
+Collateral 13,800 dollars, debt 10,000 dollars, health factor 0.99. A liquidator repays half the debt with an 8% premium.
+
+| | Before | After |
+| --- | --- | --- |
+| Debt | 10,000 dollars | 5,000 dollars |
+| Collateral | 13,800 dollars | 8,400 dollars |
+| Health factor | 0.99 | 1.21 |
+
+The liquidator paid 5,000 USDC and received 5,400 dollars of the rate token. The 400 dollar difference is the premium. The owner lost 400 dollars but the position stays open and is healthy again.
+
+<Note>
+In the design, a fifth of every premium goes to an insurance fund. That fund, `GuaranteeVault`, is written and tested but not deployed, so today the whole premium goes to the liquidator.
+</Note>
+
+## Who liquidates
+
+Liquidation is open to everyone. Three kinds of liquidators are planned from day one: the team's liquidator, whose source is open so anyone can run a copy, issuers, who can redeem their own tokens directly, and independent liquidators who want the premium.
+
+Today the server's liquidator checks every position with debt every few seconds, using the same math as the contracts, and liquidates anything below 1.
+
+## How collateral turns into cash
+
+A liquidator who cannot sell the rate token will not liquidate. There are three routes:
+
+| Route | How | How long | Limit |
+| --- | --- | --- | --- |
+| Swap pool | Sell the token in the pool for the funding unit | Same transaction | Pool depth |
+| Issuer's redemption window | Redeem at fund value for USDC | Same transaction | Daily limit |
+| Redemption at the source | Bridge back and redeem with the issuer | Days | Issuer's redemption terms |
+
+This also sets the borrow cap: a market's cap may not exceed three times what the first two routes can turn into cash in a day.

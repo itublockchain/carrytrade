@@ -1,0 +1,42 @@
+# Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Carry trade | Borrowing a low-rate currency and investing in a high-rate currency to earn the difference |
+| Rate token | A token for an interest-bearing asset in one currency. Its value in that currency grows every day |
+| Funding currency | The low-rate currency that is borrowed, for example USDC, JPYC or EURC |
+| Fund value, NAV | What one rate token is worth in its own currency. The unit price of the issuer's fund |
+| Exchange rate, FX | How many dollars one unit of a local currency is worth |
+| Net carry | The yearly return on your own money while the exchange rate stays flat |
+| Break-even | How far the funding currency can strengthen in a year before the return reaches zero |
+| Leverage | Total position divided by your own money |
+| Loan-to-value, LTV | The most that can be borrowed against collateral, as a share of its value |
+| Liquidation threshold, LLTV | The debt to collateral ratio past which a position can be liquidated |
+| Health factor | Collateral value times the liquidation threshold, divided by debt value. Below 1 means it can be liquidated |
+| Liquidation | A third party repays part of an unhealthy position's debt and takes collateral at a discount |
+| Close factor | The largest share of a debt one liquidation may repay. 50% here |
+| Liquidation premium | The discount a liquidator gets on collateral. 5% to 8% by currency |
+| Bad debt | Debt left unpaid after a liquidation took all the collateral |
+| Isolated market | A market of one collateral token and one funding currency whose losses do not spread |
+| Utilization | Borrowed divided by supplied in a market's pool |
+| Kink | The utilization at which the borrow rate curve turns steep. 80% here |
+| Loop | Borrowing to buy more of the rate token and adding it to collateral, to build leverage |
+| Flash loan | A loan taken and repaid within one transaction. The router uses it to build a position in one round |
+| Operator | An address allowed to act for you in `MarketEngine`. You approve the router once |
+| Wrapping | Locking a token on another chain and minting its copy on the L1 |
+| Price packet | Signed price updates the interface sends along with a transaction |
+| Staleness limit | The age past which a price may no longer be used for new risk |
+| Jump limit | The largest change one price update may make |
+| Weekend mode | Lower loan-to-value for new borrowing while the FX feed uses its off-hours source |
+| Curator | The party that manages markets' risk parameters and the index weights |
+| Guardian | A role that can only pause |
+| Issuer bond | USDC an issuer posts to stand behind its token. 5% of its mint cap, at least 50,000 dollars |
+| Insurance fund | A fund built from protocol revenue that covers bad debt before lenders |
+| Validator | A node that produces and verifies blocks of the L1 |
+| ICM | Avalanche Interchain Messaging, how Avalanche chains send messages to each other |
+| ICTT | Interchain Token Transfer, the contracts that move tokens between Avalanche chains over ICM |
+| Precompile | A function built into the chain and called like a contract. Allow lists and native minting work this way |
+| Native Minter | The precompile that lets the bridge mint the L1's native USDC |
+| WUSDC | Native USDC wrapped as an ERC-20 for use inside contracts |
+| mTRY, mJPY | The test tokens on the L1 today: a mock lira rate token and a mock yen |
+| Carrywall | The name of the L1 and the working name in the code |

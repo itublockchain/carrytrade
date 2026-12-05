@@ -1,0 +1,36 @@
+# Prices and weekend mode
+
+## Two feeds per token
+
+Every token's dollar price is the product of two feeds: the fund value (NAV) and the exchange rate (FX). They go stale at very different speeds, so each has its own limit.
+
+| Feed | Source | How often | Stale after |
+| --- | --- | --- | --- |
+| Fund value | The issuer's fund data | Once a day | 36 hours |
+| FX, market hours | Institutional FX data | Continuously | 10 minutes |
+| FX, off hours | Average of crypto exchange prices | Continuously | 60 minutes |
+
+A dollar token has neither feed and is priced at 1. The yen token has only an FX feed.
+
+## Pull model
+
+The price provider does not push transactions to the chain. A signed price packet travels with the user's own transaction, and the price module checks the signature and stores the price. This is the right model for a new chain, because the provider does not have to run infrastructure on it. You do not notice it: the app fetches a fresh packet right before it builds a transaction.
+
+Each update is signed over the chain id, the price module's address and the observation, so a signature for another chain or another contract does not pass. An observation older than the stored one is skipped, not rejected, so a user whose transaction lands after a fresher one is not blocked. A timestamp in the future is rejected.
+
+## Four safety rules
+
+| Rule | When | What happens |
+| --- | --- | --- |
+| Staleness limit | A price is older than its limit | New borrowing and collateral withdrawals stop. Repaying and adding collateral stay open |
+| Jump limit | A single update moves a feed too far | The update is rejected. A real large move has to be walked there in steps |
+| Weekend mode | The FX feed switches to its off-hours source | New borrowing gets a 10 point lower loan-to-value. The liquidation threshold does not change |
+| Fresh price | Every liquidation | The liquidator brings a current price, or the stored one must be fresh |
+
+## Why weekend mode
+
+FX markets close on Friday. The lending market keeps running. Off-hours prices are less reliable, so the system lets in less new risk during those hours without touching existing positions. In the lira market, the 65% loan-to-value becomes 55% for new borrowing, and the swap pool's fee rises from 0.10% to 0.50%.
+
+<Warning title="Demo prices">
+On the test network, one key held by the team's server signs every price. The lira token's fund value grows at a configured rate and the exchange rates are set from the demo panel. The checks on signature, age and jump are real. The values are not market data. For the demo, the jump limit is wide enough to move the lira by up to 45% in one step.
+</Warning>

@@ -1,0 +1,59 @@
+# Isolated markets and losses
+
+## Every pair is its own market
+
+A market is one collateral token and one funding currency. Lira rate token against USDC is one market. Lira rate token against yen is another. Markets do not see each other's collateral or debt.
+
+If a liquidation in the lira market comes too late and leaves bad debt, that loss reaches only the lenders of that market and the guarantee layer. Someone who lent into the peso market is not affected. In a single pool design, the weakest collateral would put the whole pool at risk.
+
+A market id is derived from its pair, `keccak256(collateral, debt)`, so the same pair cannot be opened twice.
+
+## Three design rules
+
+- **Everything is isolated.** A loss in one market cannot move to another.
+- **Every token is capped.** The total supply of a token on the chain cannot exceed its mint cap in the registry. If a bridge or an issuer fails, the loss is limited by that cap.
+- **Every price has an age.** No new loan is given on an old price.
+
+## Loss waterfall
+
+If something goes wrong, the loss is covered in this order:
+
+| Step | When | Who pays |
+| --- | --- | --- |
+| 1. Liquidation | The health factor falls below 1 | The position owner, with collateral |
+| 2. Insurance fund | Collateral is gone but debt remains | The fund the protocol has built up |
+| 3. Issuer bond | The gap was caused by the issuer | The issuer |
+| 4. The isolated market | The first three were not enough | That market's lenders, in proportion to their shares |
+
+The fourth step is the boundary. A loss cannot go past it into another market.
+
+<Warning title="Not live yet">
+Steps 2 and 3 live in `GuaranteeVault`, which is written and tested but not deployed. Today, bad debt that a liquidation leaves behind is written off against the lenders of that market only.
+</Warning>
+
+## Issuer bonds
+
+In the full design, an issuer who mints a rate token is also a validator of the chain and stands behind the token with its own collateral: 5% of its mint cap, at least 50,000 dollars, in USDC. An issuer with a 1 million dollar cap posts 50,000 dollars and raises the bond before it raises the cap.
+
+| Condition | How it is detected | Result |
+| --- | --- | --- |
+| Unbacked minting | The proof of reserve feed shows less reserve than tokens | Minting stops, the gap is taken from the bond |
+| Redemptions halt | The redemption window stays closed past its promise | Minting stops, then a cut if it lasts |
+| Fund value feed stops | The feed passes its staleness limit | A warning first, a small cut if it repeats |
+
+Cuts other than the automatic one need a validator majority vote and a 7 day dispute window. A validator who leaves gets the bond back after 30 days.
+
+## Pause
+
+Every market and every token has a pause switch, and it only closes actions that add risk.
+
+| Action | While paused |
+| --- | --- |
+| Borrow | Closed |
+| Minting new tokens | Closed |
+| Repay | Open |
+| Add collateral | Open |
+| Liquidation | Open |
+| Withdraw from the pool | Open |
+
+No action that lowers a user's risk can be closed, in any situation. This rule is in the contract and governance cannot change it. The guardian role can only pause; only the owner can lift a pause.

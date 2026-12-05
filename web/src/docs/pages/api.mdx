@@ -1,0 +1,172 @@
+# API reference
+
+Base URL: `https://api.carrytrade.fi`
+
+The server indexes the L1's events into SQLite and computes market and position views with the same math as the contracts. Every amount, rate and price is returned as a **decimal string of a 1e18 scaled integer**. `"370000000000000000"` is 0.37, or 37%. Parse them as `bigint`, never as floating point.
+
+CORS is open, so you can call the API from a browser.
+
+## Monitoring
+
+### GET /health
+
+Last processed block, chain head and the time of the last price.
+
+```json
+{
+  "ok": true,
+  "mode": "demo",
+  "chainId": 818718,
+  "head": "563",
+  "lastIndexedBlock": "563",
+  "lastPriceTimestamp": 1796462365,
+  "events": 1635,
+  "priceSigner": "0x3764…A388",
+  "liquidator": "0x0934…5229"
+}
+```
+
+## Prices
+
+### GET /price
+
+A signed update packet for the requested tokens, all of them by default, plus their current prices. Pass `tokens` as a comma separated list of addresses.
+
+`GET /price?tokens=0x2165…5d45,0x5Ff1…d08F`
+
+```json
+{
+  "payload": "0x…",
+  "prices": {
+    "0x2165…5d45": { "token": "0x2165…5d45", "price": "25006371623878944", "nav": "1200305837946189291", "fx": "20833333333333334", "offHours": false }
+  }
+}
+```
+
+<Note>
+Fetch the packet right before you send a transaction and do not keep it. Its timestamp can fall behind the latest block, and an old packet is skipped by the price module.
+</Note>
+
+### GET /prices/history
+
+Observations of one feed as they landed on chain, oldest first. Query: `feed` (32 byte feed id, required), `since` (unix seconds), `limit` (default 500, at most 5,000).
+
+```json
+[{ "feedId": "0xd05b…de90", "timestamp": 1796462365, "value": "20833333333333334", "source": 0 }]
+```
+
+`source` is 0 for the market-hours feed and 1 for the off-hours feed.
+
+## Tokens and markets
+
+### GET /tokens
+
+The identity card of every token with its price, yield and remaining mint limit.
+
+```json
+[{
+  "address": "0x2165…5d45", "symbol": "mTRY", "name": "Mock Lira Rate Token", "currency": "TRY", "isFunding": false,
+  "issuer": "0x0396…EaCC", "permissioned": false, "paused": false,
+  "mintCap": "40000000000000000000000000", "minted": "4000000000000000000000000", "dailyInflowCap": "4000000000000000000000000",
+  "price": "25006371623878944", "nav": "1200305837946189291", "fx": "20833333333333334", "offHours": false,
+  "annualYield": "370000000000000000"
+}]
+```
+
+`annualYield` is `null` for funding tokens. Outside demo mode it is measured from the growth of the fund value over the last seven days.
+
+### GET /markets
+
+Every market with its parameters, totals brought forward to now, utilization, rates and both prices.
+
+```json
+[{
+  "id": "0xab9a…97ae",
+  "collateral": { "address": "0x2165…5d45", "symbol": "mTRY", "currency": "TRY", "isFunding": false },
+  "debt": { "address": "0x5Ff1…d08F", "symbol": "WUSDC", "currency": "USD", "isFunding": true },
+  "ltv": "650000000000000000", "lltv": "720000000000000000", "liqBonus": "80000000000000000",
+  "closeFactor": "500000000000000000", "weekendHaircut": "100000000000000000", "protocolFeeBps": "1000",
+  "borrowCap": "500000000000000000000000",
+  "totalSupplyAssets": "…", "totalBorrowAssets": "…", "totalCollateral": "…",
+  "utilization": "0", "borrowRate": "20000000000000000", "supplyRate": "0",
+  "curve": { "base": "…", "slope1": "…", "kink": "…", "slope2": "…" },
+  "priceCollateral": { "price": "…", "nav": "…", "fx": "…", "offHours": false },
+  "priceDebt": { "price": "1000000000000000000", "offHours": false },
+  "collateralYield": "370000000000000000"
+}]
+```
+
+### GET /markets/:id/rates
+
+Borrow rate of a market at every accrual, newest first. Query: `limit` (default 200, at most 2,000).
+
+```json
+[{ "block": 540, "timestamp": 1796444254, "rate": "20000000000000000", "interest": "53159564329702" }]
+```
+
+## Positions
+
+### GET /positions/:address
+
+Open positions of an address: collateral, debt, health factor and liquidation price, with the market attached.
+
+```json
+[{
+  "marketId": "0xab9a…97ae", "account": "0x…",
+  "supplyShares": "0", "borrowShares": "…", "collateral": "…",
+  "supplyAssets": "0", "debt": "…", "collateralValue": "…", "debtValue": "…",
+  "healthFactor": "1440000000000000000", "liqPrice": "17361111111111112", "liquidatable": false,
+  "market": { "…": "same as GET /markets" }
+}]
+```
+
+A position without debt has a health factor of `2^256 − 1`.
+
+### GET /history/:address
+
+Events of an address, newest first. Query: `limit` (default 100, at most 1,000), `before` (block number, for paging).
+
+```json
+[{ "block": 512, "logIndex": 4, "txHash": "0x…", "address": "0x…", "name": "PositionOpened", "marketId": "0x…", "account": "0x…", "args": { "equity": "…" }, "timestamp": 1796443000 }]
+```
+
+### GET /leaderboard
+
+The carry league. For every address that used the router: what it put in, what it took out and what its open positions are worth now, ranked by profit in dollars. Query: `since`, a unix timestamp, normally the start of the league week.
+
+```json
+[{
+  "rank": 1, "account": "0x…", "deposited": "…", "withdrawn": "…", "opens": 10, "closes": 10,
+  "openEquity": "0", "profit": "…", "return": "…",
+  "positions": [{ "marketId": "0x…", "earns": "TRY", "borrows": "USD", "collateralValue": "…", "debtValue": "…", "healthFactor": "…" }]
+}]
+```
+
+## Bridge
+
+### GET /bridge
+
+Where each bridged rate token is locked, passed on and minted, and the last locks carried to the L1. Live since 5 Dec 2026 with waEURS, Aave's EURS deposit on Ethereum Sepolia, carried to the L1 through Avalanche C-Chain.
+
+## Demo panel
+
+These endpoints exist only in demo mode and need the `x-admin-token` header.
+
+| Endpoint | Body | Does |
+| --- | --- | --- |
+| `POST /admin/fx` | `{ currency, unitsPerUsd }` or `{ currency, usdPerUnit }`, optional `source: "market" \| "offHours"` | Sets an exchange rate, or switches to the off-hours feed, which turns on weekend mode |
+| `POST /admin/nav` | `{ token, value?, annualYield? }` | Sets a rate token's fund value or yearly yield |
+| `POST /admin/liquidate` | none | Runs the liquidator now |
+| `POST /admin/push` | none | Writes the current prices to the chain now |
+| `POST /admin/relay` | `{ hubTx }` | Carries a lock from the hub chain without waiting for the loop |
+
+An exchange rate can move at most 45% in one step on the test network. Larger moves are made in steps.
+
+## Other endpoints
+
+| Path | What |
+| --- | --- |
+| `/rpc` | JSON-RPC of the L1 for wallets and interfaces. Batches, retries and caches, signs nothing |
+| `/explorer` | Read-only explorer: contracts, recent protocol events, blocks, transactions and addresses |
+
+Errors come back as `{ "error": "message" }` with a 4xx or 5xx status.

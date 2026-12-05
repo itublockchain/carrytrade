@@ -1,0 +1,79 @@
+# Parameters
+
+Every number here is a starting proposal and is calibrated with the first curator against test network data. The live markets use the lira column.
+
+## By currency
+
+A more volatile currency gets a lower loan-to-value and a higher premium. The lira gets the most careful parameters, the peso the most relaxed.
+
+| Parameter | Mexican peso | Brazilian real | Turkish lira |
+| --- | --- | --- | --- |
+| Loan-to-value | 75% | 70% | 65% |
+| Liquidation threshold | 82% | 77% | 72% |
+| Liquidation premium | 5% | 7% | 8% |
+| Highest leverage the LTV allows | 4.0x | 3.3x | 2.9x |
+| Highest leverage in the interface | 3x | 3x | 2.9x |
+| Initial mint cap | 1 million dollars | 1 million dollars | 1 million dollars |
+| Daily inflow cap | 100,000 dollars | 100,000 dollars | 100,000 dollars |
+
+## Market and liquidation
+
+| Parameter | Value |
+| --- | --- |
+| Close factor | At most 50% of the debt per liquidation |
+| Borrow cap rule | At most 3 times the collateral that can be turned into cash in a day |
+| Protocol share | 10% of the interest borrowers pay |
+| Insurance fund share | A fifth of protocol revenue and of every liquidation premium (planned) |
+| Swap slippage limit | 0.5% |
+| Swap fee | 0.10%, 0.50% outside market hours |
+| Waiting time for a new market | 48 hours (planned) |
+| Waiting time for a parameter change | 48 hours (planned) |
+
+The risk parameters must also satisfy `lltv × (1 + liqBonus) ≤ 1`. Without it, liquidating a position that just became unhealthy would lower its health factor.
+
+## Live markets
+
+| | Lira / USDC | Lira / yen |
+| --- | --- | --- |
+| Loan-to-value | 65% | 65% |
+| Liquidation threshold | 72% | 72% |
+| Premium | 8% | 8% |
+| Weekend haircut | 10 points | 10 points |
+| Borrow cap | 500,000 USDC | 80,000,000 yen |
+| Rate curve | 2% base, 8% at 80%, 40% at 100% | 0.5% base, 4.5% at 80% |
+
+## Interest curve
+
+| Point | Utilization | Borrow rate |
+| --- | --- | --- |
+| Base | 0% | 2% |
+| Target | 80% | 8% |
+| Top | 100% | 40% |
+
+## Prices
+
+| Parameter | Value |
+| --- | --- |
+| Fund value staleness | 36 hours |
+| FX staleness, market hours | 10 minutes |
+| FX staleness, off hours | 60 minutes |
+| Jump limit | 5% per update by design. Wider on the test network so the demo can move the lira |
+| Weekend mode | 10 points lower loan-to-value for new borrowing |
+
+## Guarantee and governance
+
+| Parameter | Value |
+| --- | --- |
+| Issuer bond | 5% of the mint cap, at least 50,000 dollars |
+| Bond return after a validator leaves | 30 days |
+| Dispute window on a cut | 7 days |
+| Validators | 5 |
+| Signatures for a cross-chain message | 4 of 5 |
+
+## Index
+
+| Parameter | Value |
+| --- | --- |
+| Management fee | 0.5% a year |
+| Rebalancing | Monthly, and when a weight drifts 5 points |
+| Single currency cap | 40% |

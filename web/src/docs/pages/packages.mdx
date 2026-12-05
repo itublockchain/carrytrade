@@ -1,0 +1,68 @@
+# Math and ABI packages
+
+The monorepo ships two small TypeScript packages that the interface, the server and your own code can share.
+
+## @carrywall/math
+
+The protocol's formulas in TypeScript, `bigint` only. The same scenario table (`packages/math/scenarios.json`) is read by the TypeScript tests and the Solidity tests, so if the two ever disagree on an input, the build breaks. A number on the screen is the number the contract will compute.
+
+```ts
+import {
+  WAD, parseWad, formatWad, formatPercent,
+  netCarry, breakEven, returnAtFxMove, liqDistance, maxLeverage,
+  borrowAmountForLeverage, previewOpen,
+  healthFactor, liqPrice, collateralValue, debtValue, effectiveLtv,
+  borrowRate, supplyRate, utilization, accrueInterest,
+  liquidationAmounts, toAssetsUp, toSharesDown,
+} from "@carrywall/math";
+
+const y = parseWad("0.37");   // yield
+const b = parseWad("0.06");   // borrow rate
+const L = parseWad("2");      // leverage
+
+formatPercent(netCarry(y, b, L));            // "68.00"
+formatPercent(breakEven(y, b, L));           // "33.00"
+formatPercent(liqDistance(L, parseWad("0.72"))); // "30.55"
+```
+
+| Function | Mirrors |
+| --- | --- |
+| `healthFactor`, `isHealthy`, `isWithinLtv` | `MarketEngine` health checks |
+| `liqPrice`, `previewOpen`, `borrowAmountForLeverage` | `CarryRouter.previewOpen` |
+| `borrowRate`, `supplyRate`, `accrueInterest` | `RateModel` and `MarketEngine.accrue` |
+| `liquidationAmounts` | Steps 3 to 5 of `MarketEngine.liquidate` |
+| `toAssetsUp`, `toSharesDown` and friends | `SharesLib` |
+| `swapOut` | `SwapPool` at the oracle price |
+| `netCarry`, `breakEven`, `returnAtFxMove`, `liqDistance` | Interface only |
+| `basketYield` | Yield of the carry index basket |
+
+Every value is 1e18 scaled. Convert to decimals only for display, with `formatWad` and `formatPercent`.
+
+## @carrywall/abi
+
+ABIs generated from the Foundry build, the addresses of every deployment, and a viem chain definition.
+
+```ts
+import {
+  carryRouterAbi, marketEngineAbi, swapPoolAbi, priceModuleAbi, registryAbi,
+  wusdcAbi, errorsAbi, eventsAbi,
+  getDeployment, carrywallChain,
+} from "@carrywall/abi";
+
+const d = getDeployment(818718);
+const chain = carrywallChain({
+  id: 818718,
+  rpcUrl: "https://api.carrytrade.fi/rpc",
+  multicall3: d.multicall3,
+});
+```
+
+`getDeployment` returns every contract address, the two market ids, the two pool ids and the three feed ids. It throws for a chain nothing was deployed to.
+
+The chain definition declares USDC as the native currency with 18 decimals, so wallets show the balance correctly and nothing in your code deals with 6 decimals.
+
+<Tip title="Decoding errors">
+An error that starts inside `MarketEngine` comes back through `CarryRouter` and is not in the router's ABI. Decode revert data with `errorsAbi`, which holds every custom error of the protocol.
+</Tip>
+
+To regenerate after a contract change: `pnpm abi` from the repository root.

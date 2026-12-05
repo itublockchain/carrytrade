@@ -1,0 +1,52 @@
+# Quickstart
+
+Open a first carry position on the Carrywall test network. You need a browser wallet such as MetaMask or Rabby, and a few test USDC on the L1.
+
+## Network details
+
+| Field | Value |
+| --- | --- |
+| Network name | Carrywall L1 |
+| Chain id | `818718` |
+| RPC URL | `https://api.carrytrade.fi/rpc` |
+| Currency symbol | `USDC` |
+| Decimals | 18 |
+| Explorer | `https://api.carrytrade.fi/explorer` |
+
+<Note title="Why 18 decimals">
+USDC has 6 decimals on C-Chain. On the L1 it is the native gas token, and native tokens have 18 decimals. The bridge scales the amount, so 100 USDC on C-Chain arrives as 100 USDC here. Your wallet shows the right balance because the network is declared with 18 decimals.
+</Note>
+
+<Note title="Why the RPC goes through the API">
+The L1 runs on a managed testnet node that refuses bursts of requests. The `/rpc` endpoint batches calls, retries what the node refuses and caches answers that cannot change. It signs nothing and changes nothing: transactions reach the node exactly as your wallet signed them.
+</Note>
+
+## Open your first position
+
+<Steps>
+  <Step title="Connect">
+    Open the app and press Connect wallet. If your wallet is on another network, the app offers to add Carrywall and switch to it.
+  </Step>
+  <Step title="Get test USDC">
+    The L1's USDC is the chain's genesis supply, not Circle's USDC. Ask the team for test USDC, or run the local stack and fund yourself (see the repository's technical notes).
+  </Step>
+  <Step title="Pick the two sides">
+    On the Carry screen, pick what to earn (the lira rate) and what to borrow (dollars or yen).
+  </Step>
+  <Step title="Set amount and leverage">
+    Enter how much USDC to put in and move the leverage slider. Net carry, break-even and liquidation distance update as you move it.
+  </Step>
+  <Step title="Approve the router, once">
+    The first time, your wallet asks you to let the router act for you in the lending markets (`MarketEngine.setOperator`). This is a one time transaction. Your position stays at your own address, not the router's.
+  </Step>
+  <Step title="Open">
+    Sign the open transaction. Your USDC is sent as the transaction's value, so there is no separate token approval.
+  </Step>
+  <Step title="Watch and close">
+    The Positions screen shows collateral, debt, health factor, interest earned and the effect of the exchange rate on separate lines. Close all or part of it in one transaction and receive USDC.
+  </Step>
+</Steps>
+
+<Warning>
+The L1's managed node runs until **12 December 2026**. After that the test network has to be redeployed and these addresses change.
+</Warning>

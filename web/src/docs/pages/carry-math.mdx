@@ -1,0 +1,76 @@
+# Net carry, break-even, liquidation
+
+The carry builder shows three numbers before you sign, and recalculates them as you move the leverage slider. While the slider moves they are computed in the browser with `@carrywall/math`. When it stops, the contract's own `previewOpen` confirms them at the prices stored on chain.
+
+All three use the same inputs: the **yield** of the rate token, the **borrow rate** of the funding currency, and the **leverage** L, which is total position over your own money.
+
+## Net carry
+
+What you earn on your own money in a year if the exchange rate does not move.
+
+<Formula>
+{`netCarry = yield × L − borrowRate × (L − 1)`}
+</Formula>
+
+At two times, with a 37% yield and a 6% borrow rate: `0.37 × 2 − 0.06 × 1 = 68%`.
+
+## Break-even
+
+How much the funding currency can strengthen against the yield currency over a year before your return reaches zero.
+
+<Formula>
+{`breakEven = (1 + yield) × L / (1 + (L − 1) × (1 + borrowRate)) − 1`}
+</Formula>
+
+At two times: `1.37 × 2 / (1 + 1.06) − 1 = 33%`. Unlevered, the break-even is the yield itself, 37%. Leverage multiplies the carry and pulls the break-even in.
+
+The sentence next to every position says the same thing from the other side: how much the yield currency can lose. If the dollar rises 33% against the lira, the lira has lost `0.33 / 1.33 = 24.8%` of its dollar value. So at two times the sentence reads: you are in profit unless the lira loses more than 24.8% a year against the dollar.
+
+<Formula>
+{`yieldCurrencyLoss = breakEven / (1 + breakEven)`}
+</Formula>
+
+The app also draws the full curve, the one year return at any exchange rate move:
+
+<Formula>
+{`return(move) = (1 + yield) × L / (1 + move) − (L − 1) × (1 + borrowRate) − 1`}
+</Formula>
+
+## Liquidation distance
+
+How far the dollar value of your collateral can fall before the position can be liquidated.
+
+<Formula caption="lltv is the liquidation threshold of the market. An unlevered position has no debt and cannot be liquidated.">
+{`liqDistance = 1 − (L − 1) / (L × lltv)`}
+</Formula>
+
+In the live lira market the threshold is 72%. At two times: `1 − 1 / (2 × 0.72) = 30.6%`. With the 77% threshold the product plan used for its example, the same position has about 35% of room.
+
+## The example in one table
+
+| Number | No leverage | Two times |
+| --- | --- | --- |
+| Net carry, exchange rate flat | 37% | 68% |
+| Break-even, the dollar can rise this much | 37% | 33% |
+| Liquidation distance, at a 72% threshold | No liquidation | About 31% |
+
+## Leverage limits
+
+The highest leverage a loop can reach is set by the loan-to-value ratio:
+
+<Formula>
+{`maxLeverage = 1 / (1 − ltv)`}
+</Formula>
+
+A 65% LTV allows 2.9 times on paper. The interface caps leverage at 3 times and below the LTV limit of each market. Outside market hours the LTV for new borrowing drops by 10 points, see [Prices and weekend mode](/docs/concepts/prices), and the maximum leverage drops with it.
+
+## From leverage to a borrow amount
+
+You choose a leverage, the contract wants an amount. The interface converts:
+
+<Formula>
+{`debtValue    = equity × (L − 1)
+borrowAmount = debtValue / priceDebt`}
+</Formula>
+
+With 10,000 USDC at two times in the dollar market, `borrowAmount` is 10,000 USDC. In the yen market it is the yen equivalent of the same dollar value.
