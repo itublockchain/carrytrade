@@ -14,7 +14,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/abi/package.json packages/abi/
 COPY packages/math/package.json packages/math/
 COPY server/package.json server/
-RUN pnpm install --frozen-lockfile --prod
+RUN pnpm install --frozen-lockfile --prod --config.strict-dep-builds=false
 
 COPY packages/abi packages/abi
 COPY packages/math packages/math

@@ -12,7 +12,9 @@ COPY packages/abi/package.json packages/abi/
 COPY packages/math/package.json packages/math/
 COPY server/package.json server/
 COPY web/package.json web/
-RUN pnpm install --frozen-lockfile
+# A dependency of the wallet connector ships an install script that nobody approved.
+# It is not needed for the build, so the install goes on without running it.
+RUN pnpm install --frozen-lockfile --config.strict-dep-builds=false
 
 COPY packages/abi packages/abi
 COPY packages/math packages/math
