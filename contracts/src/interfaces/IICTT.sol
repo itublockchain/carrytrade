@@ -3,8 +3,9 @@ pragma solidity ^0.8.24;
 
 // The two pieces of Avalanche's Interchain Token Transfer that the Gateway talks to,
 // written out here so the project does not have to pull in the whole ICTT repository.
-// They mirror ava-labs/icm-contracts. Check them against the release that is deployed
-// before pointing the Gateway at a real remote.
+// They mirror the ICTT contracts of ava-labs/icm-services (the archived icm-contracts
+// repository moved there). Signatures and field order were compared with that source.
+// They have not been run against a deployed remote yet.
 
 /// @notice Parameters of a transfer out of this chain.
 struct SendTokensInput {

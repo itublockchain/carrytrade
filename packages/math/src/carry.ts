@@ -66,6 +66,26 @@ export function borrowAmountForLeverage(
   return mulDivDown(targetDebtValue, WAD, priceDebt);
 }
 
+export interface BasketComponent {
+  /** Weight in basis points. The weights of a basket add up to 10000. */
+  weightBps: bigint;
+  /** Annual yield of the component in its own currency, 1e18 scaled. */
+  yieldRate: bigint;
+}
+
+/** What one component adds to the yield of the basket: weight x yield. */
+export function basketContribution(component: BasketComponent): bigint {
+  return mulDivDown(component.yieldRate, component.weightBps, 10_000n);
+}
+
+/**
+ * Annual yield of the carry index in the local currencies of its components. In dollars
+ * it is lower or higher by however each currency moves against the dollar.
+ */
+export function basketYield(components: BasketComponent[]): bigint {
+  return components.reduce((sum, c) => sum + basketContribution(c), 0n);
+}
+
 export interface PreviewOpenInput {
   /** Native USDC sent with the call, 18 decimals. */
   equity: bigint;

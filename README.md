@@ -153,7 +153,7 @@ Bu üç sözleşmede dokümanlara eklenen kararlar:
 5. **Endekste bileşen çıkarılmaz.** Ağırlığı sıfıra çekilir, sonraki dengeleme satar. Dengeleme tek seferde yapılır, parçalara bölünmez: havuz fiyatı oracle'dan aldığı için işlem büyüklüğü fiyatı oynatmaz.
 6. **Endeksin ilk yatırımı ekipten gelmeli ve içeride kalmalı.** Boş bir kasaya yapılan ilk yatırım, önceden kasaya token gönderen birine karşı korumasızdır. `depositWithUpdate` içindeki `minShares` kullanıcıyı korur.
 7. **Kapı yalnızca kendisine adreslenen transferi sınırlar.** Standart ICTT uzak sözleşmesi bir adrese düz gönderimi de kabul eder ve o yol kapıdan geçmez. Kapatmak için uzak sözleşmenin yalnızca kapıya teslim edecek şekilde özelleştirilmesi gerekir. Bu sözleşmenin tek başına uygulayamayacağı bir kural.
-8. **ICTT arayüzü repoda elle yazıldı.** `src/interfaces/IICTT.sol` içindeki iki arayüz ICTT reposundakilerin karşılığıdır, dağıtılan sürümle karşılaştırılmalı (doğrulanmadı).
+8. **ICTT arayüzü repoda elle yazıldı.** `src/interfaces/IICTT.sol` içindeki iki arayüz ICTT'dekilerin karşılığıdır. İmzalar ve alan sırası `ava-labs/icm-services` ile karşılaştırıldı, gerçek bir uzak sözleşmeye karşı Fuji'de denenmedi.
 
 ## Arayüz için notlar
 

@@ -7,6 +7,8 @@ import { test } from "node:test";
 import {
   WAD,
   accrueInterest,
+  basketContribution,
+  basketYield,
   borrowAmountForLeverage,
   borrowRate,
   breakEven,
@@ -243,4 +245,20 @@ test("swap: exact output through an exact input pool", () => {
   assert.equal(amountIn, n(c.expectedIn));
   assert.equal(swapOut(amountIn, n(c.priceIn), n(c.priceOut), n(c.feeBps)), n(c.outForExpectedIn));
   assert.ok(swapOut(amountIn, n(c.priceIn), n(c.priceOut), n(c.feeBps)) >= n(c.amountOut));
+});
+
+test("carry index: what each currency adds to the basket", () => {
+  const c = s.basket.docExample;
+  const components = c.components.map((x: { weightBps: string; yieldRate: string }) => ({
+    weightBps: n(x.weightBps),
+    yieldRate: n(x.yieldRate),
+  }));
+  // the design document prints one decimal, rounded half up
+  const oneDecimal = (value: bigint) => formatPercent(value + WAD / 2000n, 1);
+  c.components.forEach((x: { contribution: string }, i: number) => {
+    assert.equal(basketContribution(components[i]), n(x.contribution));
+    assert.equal(oneDecimal(n(x.contribution)), c.docPercent[i]);
+  });
+  assert.equal(basketYield(components), n(c.expected));
+  assert.equal(oneDecimal(n(c.expected)), c.docPercent[3]);
 });

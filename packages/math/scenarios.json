@@ -270,5 +270,18 @@
       "expectedIn": "10010010010010010010011",
       "outForExpectedIn": "1562500000000000000000153"
     }
+  },
+
+  "basket": {
+    "docExample": {
+      "note": "The sample basket of the technical design: 40% lira at 37%, 35% real at 12.1%, 25% peso at 5.5%. Contributions 14.8, 4.2 and 1.4 points, 20.4 in total.",
+      "components": [
+        { "currency": "TRY", "weightBps": "4000", "yieldRate": "370000000000000000", "contribution": "148000000000000000" },
+        { "currency": "BRL", "weightBps": "3500", "yieldRate": "121000000000000000", "contribution": "42350000000000000" },
+        { "currency": "MXN", "weightBps": "2500", "yieldRate": "55000000000000000", "contribution": "13750000000000000" }
+      ],
+      "expected": "204100000000000000",
+      "docPercent": ["14.8", "4.2", "1.4", "20.4"]
+    }
   }
 }
