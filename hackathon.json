@@ -121,6 +121,30 @@
       "address": "0x302616ee0951a5E34e52A81C8d9c8A09A67211E5",
       "deployTx": "0xfe7e6f394a7807764c77c9f8df1d51f77ee646bad33df3dfb4605bc1e1cfbdd8",
       "verified": false
+    },
+    {
+      "name": "L1Portal (waEURS)",
+      "role": "Receives locks over ICM from the hub on C-Chain and mints the bridged rate token within the registry caps",
+      "chainId": 818718,
+      "address": "0x8ADabC33fD798b7dbcDB020BD7f3D6B6635a294a",
+      "deployTx": "0xc56f6f03f2b780a313e72f66bfa9c47dfc1c67272a6be49c1e1fb73def4ae404",
+      "verified": false
+    },
+    {
+      "name": "BridgedToken (waEURS)",
+      "role": "Aave's euro yield from Ethereum Sepolia as a rate token on the L1; created by the L1Portal's deploy transaction",
+      "chainId": 818718,
+      "address": "0xC86730F9dB57e10Af2eADA18EF00d33EB0d322D3",
+      "deployTx": "0xc56f6f03f2b780a313e72f66bfa9c47dfc1c67272a6be49c1e1fb73def4ae404",
+      "verified": false
+    },
+    {
+      "name": "HubRelay (waEURS)",
+      "role": "Junction on Fuji C-Chain: receives the lock over Chainlink CCIP from Sepolia and passes it on over Avalanche ICM",
+      "chainId": 43113,
+      "address": "0x5Ff17e4dFa558cDD5C762dCFF83B691f6D7bd08F",
+      "deployTx": "0x60d13e9a62925e4f6c955f1d300aad315653f46032d202d2b3c14b3b4f816556",
+      "verified": false
     }
   ],
   "demoTransactions": [
@@ -161,8 +185,8 @@
     }
   ],
   "mocked": [
-    "mTRY (rate token) and mJPY (yen stablecoin) are test tokens minted by the team. They stand in for a tokenized lira fund and a real yen stablecoin.",
-    "Prices: NAV and FX values are set and signed by the team's own server with one key and moved from an admin endpoint. No Chainlink, Pyth or market data provider is connected. The yield of mTRY is a NAV that grows at a configured rate.",
+    "mTRY (lira rate token) and mJPY (yen stablecoin) are test tokens minted by the team. They stand in for a tokenized lira fund and a real yen stablecoin. The euro rate token waEURS is not a mock: it is a share of Aave V3 on Ethereum Sepolia, locked there.",
+    "Prices of the lira and yen tokens: NAV and FX values are set and signed by the team's own server with one key and moved from an admin endpoint. No market data provider is connected for them. The yield of mTRY is a NAV that grows at a configured rate. For waEURS the fund value is read from the wrapper on Sepolia and the euro rate from Chainlink, and signed by the same key.",
     "USDC on the L1 is the chain's genesis supply, not Circle's USDC bridged from C-Chain. The ICTT gateway contract is written and tested but not deployed.",
     "Liquidity in the pools and lending markets was seeded by the team from the deployer account."
   ],

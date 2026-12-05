@@ -43,7 +43,9 @@ Working name in the code and on chain: Carrywall. The L1 was created under that 
 | Avalanche | Native Minter precompile | USDC is the native token. `WUSDC` wraps it for the lending markets and pools | Core |
 | Avalanche | Contract Deployer Allow List precompile | Only listed addresses can deploy contracts. Checked on chain: the deployer has the admin role, other accounts have none | Supporting |
 | Avalanche | Builder Console managed testnet node | Validator and RPC of the L1 | Supporting |
-| Avalanche | ICM and ICTT | Warp and TeleporterMessenger are enabled on the L1. The `Gateway` contract that receives ICTT send-and-call transfers is written and tested against mocks. It is not deployed and no bridge is set up | Minor, not live |
+| Avalanche | ICM (Warp and TeleporterMessenger) | The way a rate token from another chain enters the L1. `HubRelay` on C-Chain hands a lock to the messenger, `L1Portal` on the L1 receives it and mints. The project's server carries the Warp message with the primary network's aggregate signature. See section 3.4 for what is live | Core for the cross-chain token |
+| Chainlink | CCIP, EUR / USD data feed | CCIP carries the lock from Ethereum Sepolia to C-Chain, where ICM takes over. The euro's dollar rate is read from Chainlink's feed on Sepolia | Core for the cross-chain token |
+| Aave | Aave V3 on Ethereum Sepolia | Where the bridged token's yield comes from: its EURS market, about 2.3% a year | Core for the cross-chain token |
 | DT Cloud, Boundless | N/A | Not used | N/A |
 
 **Bonus tasks attempted:** L1 bonus (details in section 3.3).
@@ -98,6 +100,36 @@ The scripted demo scenario (`server/scripts/smoke.ts`), run on 5 Dec 2026 agains
 | **Gas token, validators, allowlists** | Gas token: USDC, 18 decimals, native. Validators: one managed node, Proof of Authority, validator manager contract on Fuji C-Chain at `0x7f9b258397f0b283c0b52c4da110b1d3037ab18c`. Allow lists: Contract Deployer Allow List and Native Minter are enabled with the deployer as admin. Transaction allow list is not enabled, anyone can transact |
 | **Why not C-Chain** | Positions are funded in USDC and gas is paid in USDC, so the user holds one asset. On C-Chain gas is AVAX. Deployment is restricted at chain level, which the design uses to admit token issuers. On C-Chain deployment is open to everyone. The plan also makes issuers the validators of the chain, which needs a validator set of its own |
 
+### 3.4 Cross-chain rate token
+
+`waEURS` is a rate token that is not minted by the team. It is a share of Aave V3's EURS market on Ethereum Sepolia, locked there and minted on the L1.
+
+```text
+Ethereum Sepolia                      Fuji C-Chain             Carrywall L1
+EURS -> Aave V3 -> aEURS
+     -> AaveWrapper (ERC-4626 share)
+     -> SourcePortal locks  -- CCIP --> HubRelay  -- ICM -->  L1Portal mints waEURS
+                                                              -> collateral in two markets
+```
+
+An aToken's balance grows by itself, which a lock cannot carry over, so the wrapper holds the aTokens and hands out shares whose number stays the same. What one share is worth is read from the wrapper on Sepolia and used as the token's fund value on the L1. The euro's dollar rate is read from Chainlink's EUR / USD feed on Sepolia. Both are signed by the server's price key like every other price, the values are not chosen by the team.
+
+| Chain | Contract | Address | Link |
+|---|---|---|---|
+| Ethereum Sepolia (11155111) | AaveWrapper `waEURS`: ERC-4626 shares of Aave's aEURS | `0x5Ff17e4dFa558cDD5C762dCFF83B691f6D7bd08F` | [address](https://sepolia.etherscan.io/address/0x5Ff17e4dFa558cDD5C762dCFF83B691f6D7bd08F) · [deploy tx](https://sepolia.etherscan.io/tx/0xf0c1dec5853f09106e0bf9366094fd2aeefd78982de56b0817a7bd5d5380a1a1) |
+| Ethereum Sepolia (11155111) | SourcePortal: locks the shares and sends the CCIP message | `0x2165904d5EA328478aa833a0E0fD0646129D5d45` | [address](https://sepolia.etherscan.io/address/0x2165904d5EA328478aa833a0E0fD0646129D5d45) · [deploy tx](https://sepolia.etherscan.io/tx/0x48bbf80ed662629dda9f511a2f43a80db1d2315cba6aadaa5d1b6c99ac39b811) |
+| Avalanche Fuji (43113) | HubRelay: receives over CCIP, passes on over ICM | `0x5Ff17e4dFa558cDD5C762dCFF83B691f6D7bd08F` | [address](https://testnet.snowtrace.io/address/0x5Ff17e4dFa558cDD5C762dCFF83B691f6D7bd08F) · [deploy tx](https://testnet.snowtrace.io/tx/0x60d13e9a62925e4f6c955f1d300aad315653f46032d202d2b3c14b3b4f816556) |
+| Carrywall L1 (818718) | L1Portal: receives over ICM and mints within the registry's caps | `0x8ADabC33fD798b7dbcDB020BD7f3D6B6635a294a` | [address](https://api.carrytrade.fi/explorer/address/0x8ADabC33fD798b7dbcDB020BD7f3D6B6635a294a) · [deploy tx](https://api.carrytrade.fi/explorer/tx/0xc56f6f03f2b780a313e72f66bfa9c47dfc1c67272a6be49c1e1fb73def4ae404) |
+| Carrywall L1 (818718) | BridgedToken `waEURS`, created by the L1Portal's deploy transaction | `0xC86730F9dB57e10Af2eADA18EF00d33EB0d322D3` | [address](https://api.carrytrade.fi/explorer/address/0xC86730F9dB57e10Af2eADA18EF00d33EB0d322D3) |
+
+Markets on the L1: `waEURS` against WUSDC `0x3def72b3aed2da56f90724cdd8b6ff68151401bf679d97e1862304c3af1ccc9e` and against yen `0x03fe54ae7f0f2beaafce2bf209165aa3a56430c7d6843918774821d1d30d6f8b`, swap pool `0x3def72b3aed2da56f90724cdd8b6ff68151401bf679d97e1862304c3af1ccc9e`. Borrowing up to 80% of the collateral's value, liquidation at 86%.
+
+The Sepolia contracts are not in `hackathon.json`, whose check only knows Fuji, C-Chain and the L1.
+
+**What is live:** The wrapper and the lock are deployed on Sepolia, the mint and the token on the L1, and the token is listed there with two markets and a pool. The hub is deployed on Fuji C-Chain and the three contracts know their peers. A first lock was sent on Sepolia: [0x442578fd…dc849e](https://sepolia.etherscan.io/tx/0x442578fd655ee219d3391087344310992352fa4d06f9644a68341ccfaadc849e). CCIP had not delivered it to C-Chain when this was written. It waits for Sepolia to finalise, about twenty minutes.
+
+**The way back.** Burning `waEURS` on the L1 sends the unlock back over ICM and CCIP. The contracts and their tests cover it. It has not been run live: the return needs the signature of the L1's own validator, and the public signature aggregation service does not reach the managed node. A relayer that does, like the one of Builder Console, can carry it.
+
 ## 4. Built at the event
 
 - **First commit of the project:** 5 Dec 2026, 01:08 Istanbul (UTC+3), "Set up the pnpm workspace". The design documents the code was written from are dated 4 and 5 Dec 2026.
@@ -126,6 +158,8 @@ carrytrade.fi is an exchange for interest rate differences. Rate tokens are coll
 3. One transaction, `CarryRouter.open`: the router takes a flash loan, swaps it into the rate token at the oracle price, supplies everything as collateral, borrows the funding currency and repays the flash loan.
 4. Interest accrues every second. If the exchange rate moves against the position past the threshold, the liquidator repays up to half the debt and takes collateral with an 8% premium.
 5. `CarryRouter.close` unwinds the position in one transaction and pays out native USDC.
+
+**Rate tokens from other chains.** A rate token does not have to be issued on the L1. `waEURS` is Aave's euro yield on Ethereum Sepolia, locked there and minted here (section 3.4).
 
 **What makes it different:** The user chooses the funding currency, not only the yield currency. Every position comes with one sentence anyone can read: "you are in profit unless the lira loses more than X% a year".
 
@@ -182,9 +216,10 @@ flowchart LR
 | `CarryRouter` | Builds and unwinds a leveraged position in one transaction with a flash loan | Solidity |
 | `PriceModule` | Verifies signed price updates, enforces staleness windows and a jump limit, prices a token as NAV × FX | Solidity |
 | `Registry`, `RateModel`, `WUSDC` | Roles and token identity cards, kinked rate curve, wrapper of the native USDC | Solidity |
+| `AaveWrapper`, `SourcePortal`, `HubRelay`, `L1Portal`, `BridgedToken` | The cross-chain rate token: wrap and lock on the source chain, pass on at C-Chain, mint on the L1 (section 3.4) | Solidity, Chainlink CCIP, Avalanche ICM |
 | `packages/math` | The same formulas as the contracts in TypeScript, for previews in the interface. Checked with a scenario table that both the TypeScript and the Solidity tests read | TypeScript |
 | `packages/abi` | ABIs, deployment addresses and the chain definition for the interface | TypeScript, viem |
-| `server` | Signs and pushes prices (demo mode), liquidates, indexes events into SQLite, serves the API, the explorer and the RPC endpoint for wallets | Node 26, Express, viem |
+| `server` | Signs and pushes prices (demo mode), liquidates, indexes events into SQLite, serves the API, the explorer and the RPC endpoint for wallets, carries locks from C-Chain to the L1 and reads bridged prices from their source chain | Node 26, Express, viem |
 
 **Key flows:** Opening 2x on lira against dollars with 200 USDC. The interface asks the server for a signed price packet. The user sends `open` with 200 native USDC and the packet. The router writes the prices to `PriceModule`, wraps the USDC, flash-borrows 200 WUSDC from `MarketEngine`, swaps 400 WUSDC into the lira rate token in `SwapPool` at the oracle price, supplies the tokens as the user's collateral, borrows 200 WUSDC in the user's name and repays the flash loan. If the collateral received is below `minCollateralOut` or the deadline has passed, everything reverts.
 
@@ -205,7 +240,8 @@ flowchart LR
 | Access control (admin, upgrade, pause) | Yes | Roles (owner, curator, guardian, minter, auditor) live in `Registry`. The guardian can only pause, only the owner lifts a pause. A pause stops new borrowing and swaps, never withdrawals or repayments. Nothing is upgradeable. Limit: on the L1 all roles are still held by the deployer account, the handover script has not been run | `test_roles_onlyOwnerGrants`, `test_setPaused_guardianCanOnlySwitchItOn`, `test_setPaused_strangerCannot`, `test_pause_closesBorrowOnly`, `test_pause_stopsSwapsNotWithdrawals`, `test_setSigner_onlyOwner`, `test_roles_handoverToTheSafe` |
 | Decimals and rounding | Yes | Every listed token has 18 decimals and `Registry` rejects any other. Native USDC on the L1 also has 18, unlike the 6 of USDC on C-Chain. Shares and amounts always round in the protocol's favour. The TypeScript math and the contracts are tested against the same scenario table | `test_register_rejectsOtherDecimals`, `testFuzz_mulDivUp_isDownOrOneAbove`, `testFuzz_shares_upIsNeverBelowDown`, `test_shares_matchTheTable`, `test_liquidate_dustDebtRoundsToZero` |
 | Front-running / MEV | Partly | `open` and `close` carry a minimum output and a deadline. The pool trades at the oracle price, so reserves cannot be pushed to sandwich a swap. Open: someone who sees a price update before it lands can trade against the old price. The pool fee is the only brake today | `test_open_slippage`, `test_open_expired`, `test_swap_slippage` |
-| First-depositor / share inflation (vaults) | Yes | Virtual shares and assets (1e6 to 1) in the share accounting of the lending markets. Donations to the engine or the router do not change share prices | `testFuzz_firstDepositorCannotStealByDonating`, `test_open_donationsDoNotBlockAndAreSwept` |
+| First-depositor / share inflation (vaults) | Yes | Virtual shares and assets (1e6 to 1) in the share accounting of the lending markets. Donations to the engine or the router do not change share prices. The Aave wrapper uses the gap up to 18 decimals as its virtual share offset | `testFuzz_firstDepositorCannotStealByDonating`, `test_open_donationsDoNotBlockAndAreSwept`, `testFuzz_wrapper_firstDepositorCannotStealByDonating` |
+| Bridge: forged or replayed messages, unbacked mint | Yes | Each contract accepts a message only from its messenger or router, only from the chain and the contract it was told about once, and acts on a CCIP message once. Minting counts against the token's mint cap and daily inflow cap, an arrival that does not fit waits instead of being lost. Locked shares always cover the tokens on the L1. The handlers' gas was measured against the real routers and the messenger | `test_hub_acceptsOnlyItsTwoPortals`, `test_unlock_onlyTheRouterWithAMessageFromTheHub`, `test_unlock_handsTheSharesOutOnce`, `test_arrival_onlyTheMessengerWithAMessageFromTheHub`, `test_arrival_overTheCapWaitsAndIsClaimedLater`, `test_conservation_lockedSharesCoverTheTokensOnTheL1`, `test_roundTrip_yieldFromAnotherChainBacksALoanAndGoesHome`, fork tests in `test/fork` |
 
 **Static analysis:** Slither was run over `contracts/src` on 5 Dec 2026: 126 results, 1 high, 47 medium, 76 low, 2 informational. The high one is `reentrancy-balance` in `IndexVault`, whose entry points are `nonReentrant`. The medium ones are `unused-return` (21), `incorrect-equality` (17), `uninitialized-local` (5) and `reentrancy-no-eth` (4). They were read one by one. Three led to changes: a shadowed parameter name, and the order of state updates in the bad debt write-off and in the index rebalance. The rest were left as they are. This is not an audit and the code has not been audited.
 
@@ -216,7 +252,8 @@ flowchart LR
 | Contracts | Solidity 0.8.28, Foundry, OpenZeppelin Contracts 5.7 | Fuzz and invariant tests in the same tool as the unit tests. OpenZeppelin for ERC-20, ECDSA, reentrancy guard and ERC-4626 |
 | Frontend | Not in this repository yet | N/A |
 | Backend / indexing | Node 26 running TypeScript directly, Express 5, viem, SQLite (`node:sqlite`) | No build step and no external database. One process signs prices, liquidates, indexes and serves the API |
-| Oracles / data | Own pull oracle: signed NAV and FX updates verified by `PriceModule` | A rate token needs two feeds with different staleness rules, and no feed provider is connected to a new L1. In the demo the values are mocked (section 13) |
+| Oracles / data | Own pull oracle: signed NAV and FX updates verified by `PriceModule`. For the bridged token the values are read from Aave's wrapper and Chainlink's EUR / USD feed on Sepolia | A rate token needs two feeds with different staleness rules, and no feed provider is connected to a new L1. For the lira token the values are mocked (section 13) |
+| Cross-chain | Chainlink CCIP from the source chain to C-Chain, Avalanche ICM from C-Chain to the L1 | CCIP does not reach a new L1 and ICM does not leave Avalanche. C-Chain is where the two meet |
 | AI / ML | N/A | The product has no AI component |
 | Blockchain | Avalanche L1 (Subnet-EVM) on Fuji, created with Builder Console. Native token USDC | See section 3.3 |
 
@@ -252,7 +289,7 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 | `DEPLOYER_KEY` | Only to deploy | Test-only deployer key for `contracts/script` |
 | `TESTER_KEY` | Only for the scenario script | Test account that `server/scripts/smoke.ts` opens a position with |
 
-**Tests:** `pnpm test` runs 303 Foundry tests (unit, fuzz, invariant and the shared scenario table) and 44 TypeScript tests. Every function that moves funds has tests for the success and the failure path, and line coverage of `contracts/src` is 100%. The server's end-to-end test deploys the contracts to a local anvil and plays the whole demo against the real API.
+**Tests:** `pnpm test` runs 337 Foundry tests (unit, fuzz, invariant and the shared scenario table) and 51 TypeScript tests. Three more Foundry tests run the bridge contracts against the real Aave pool, CCIP routers and messenger on forks of Sepolia and Fuji when `SOURCE_RPC_URL` and `FUJI_RPC_URL` are set. Every function that moves funds has tests for the success and the failure path, and line coverage of `contracts/src` is 100%. The server's end-to-end test deploys the contracts to a local anvil and plays the whole demo against the real API.
 
 ## 12. Project structure
 
@@ -260,9 +297,10 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 .
 ├── contracts/        Solidity contracts, tests and scripts (Foundry)
 │   ├── src/          MarketEngine, SwapPool, CarryRouter, PriceModule, Registry, RateModel, WUSDC,
+│   │                 bridge/ (AaveWrapper, SourcePortal, HubRelay, L1Portal, BridgedToken),
 │   │                 and the not yet deployed GuaranteeVault, IndexVault, Gateway
-│   ├── test/         unit, fuzz, invariant and scenario tests
-│   ├── script/       Deploy, Seed, Handover, DeployNext, seed-sequential.sh
+│   ├── test/         unit, fuzz, invariant, scenario and fork tests
+│   ├── script/       Deploy, Seed, Handover, DeployNext, seed-sequential.sh, bridge/deploy.sh and seed.sh
 │   └── broadcast/    record of the deployment to the L1
 ├── packages/
 │   ├── math/         the protocol's formulas in TypeScript, and scenarios.json shared with the Solidity tests
@@ -285,12 +323,13 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 | Price module: signatures, staleness, jump limit | ✅ Working | The checks are real. The values fed in are mocked, see below |
 | Server: API, indexer, leaderboard, explorer, RPC endpoint | ✅ Working | Deployed, address in section 7 |
 | USDC as the gas token | ✅ Working | Native token of the L1 |
+| Cross-chain rate token `waEURS` | 🟡 Partial | Aave's euro yield on Sepolia, wrapped, locked and minted on the L1. What is live is in section 3.4. The way back is written and tested, not run live |
 | Rate token and yen token | 🧪 Mocked | `mTRY` and `mJPY` are test tokens minted by the team. They stand in for a tokenized lira fund and a yen stablecoin |
 | Prices and yield | 🧪 Mocked | NAV and FX values are set and signed by the team's server with one key and moved from an admin endpoint. No Chainlink, Pyth or market data provider. The lira token's yield is a NAV that grows at a configured rate |
 | USDC supply | 🧪 Mocked | The USDC on the L1 is the chain's genesis supply, not Circle's USDC bridged from C-Chain |
 | Pool and market liquidity | 🧪 Mocked | Seeded by the team from the deployer account |
 | Web interface | ❌ Not started | Not in this repository and not deployed |
-| Bridge from C-Chain (ICTT) | 🟡 Partial | `Gateway` is written and tested with mocks. Not deployed, no token home or relayer set up |
+| USDC from C-Chain (ICTT) | 🟡 Partial | `Gateway` for ICTT transfers is written and tested with mocks. Not deployed. The cross-chain rate token above uses ICM directly |
 | Insurance fund and index token | 🟡 Partial | `GuaranteeVault` and `IndexVault` are written and tested, including invariants. Not deployed on the L1 |
 | Handover of roles to a multisig | 🟡 Partial | `Handover.s.sol` exists and is tested. On the L1 the deployer still holds every role |
 | Source verification on an explorer | ❌ Not started | No verifying explorer indexes this L1 |

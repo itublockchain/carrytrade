@@ -129,13 +129,17 @@ deploy wrapper "$SOURCE_RPC_URL" src/bridge/AaveWrapper.sol:AaveWrapper \
 deploy sourcePortal "$SOURCE_RPC_URL" src/bridge/SourcePortal.sol:SourcePortal \
   "$(get wrapper)" "$SOURCE_ROUTER" "$HUB_SELECTOR" "$deployer"
 
-echo "== Fuji C-Chain: hub"
-deploy hub "$HUB_RPC_URL" src/bridge/HubRelay.sol:HubRelay \
-  "$HUB_ROUTER" "$SOURCE_SELECTOR" "$MESSENGER" "$L1_BLOCKCHAIN_ID" "$deployer"
+# SKIP_HUB=1 leaves out everything that needs the hub chain, for a first run while the
+# deployer has no AVAX there yet. A second run without it finishes the job.
+if [ -z "${SKIP_HUB:-}" ]; then
+  echo "== Fuji C-Chain: hub"
+  deploy hub "$HUB_RPC_URL" src/bridge/HubRelay.sol:HubRelay \
+    "$HUB_ROUTER" "$SOURCE_SELECTOR" "$MESSENGER" "$L1_BLOCKCHAIN_ID" "$deployer"
 
-if [ -z "$(get hubDeployBlock)" ]; then
-  # where the server's relayer starts looking for locks
-  put hubDeployBlock "$(cast receipt "$(get hubTx)" blockNumber --rpc-url "$HUB_RPC_URL")"
+  if [ -z "$(get hubDeployBlock)" ]; then
+    # where the server's relayer starts looking for locks
+    put hubDeployBlock "$(cast receipt "$(get hubTx)" blockNumber --rpc-url "$HUB_RPC_URL")"
+  fi
 fi
 
 echo "== L1: mint"
@@ -147,10 +151,12 @@ fi
 token=$(get token)
 echo "  token: $token"
 
-echo "== wiring: each side learns its peers, once"
-once wiredSource "$SOURCE_RPC_URL" "$(get sourcePortal)" 'setHub(address)' "$(get hub)"
-once wiredHub "$HUB_RPC_URL" "$(get hub)" 'setPeers(address,address)' "$(get sourcePortal)" "$(get l1Portal)"
-once wiredL1 "$L1_RPC_URL" "$(get l1Portal)" 'setHub(address)' "$(get hub)"
+if [ -z "${SKIP_HUB:-}" ]; then
+  echo "== wiring: each side learns its peers, once"
+  once wiredSource "$SOURCE_RPC_URL" "$(get sourcePortal)" 'setHub(address)' "$(get hub)"
+  once wiredHub "$HUB_RPC_URL" "$(get hub)" 'setPeers(address,address)' "$(get sourcePortal)" "$(get l1Portal)"
+  once wiredL1 "$L1_RPC_URL" "$(get l1Portal)" 'setHub(address)' "$(get hub)"
+fi
 
 echo "== L1: listing"
 currency_hex=0x$(printf '%s' "$CURRENCY" | xxd -p)
@@ -179,7 +185,9 @@ put marketUsdc "$(cast call "$(field marketEngine)" 'marketId(address,address)(b
 put marketYen "$(cast call "$(field marketEngine)" 'marketId(address,address)(bytes32)' "$token" "$(field yenToken)" --rpc-url "$L1_RPC_URL")"
 put pool "$(cast call "$(field swapPool)" 'poolId(address,address)(bytes32)' "$token" "$(field wusdc)" --rpc-url "$L1_RPC_URL")"
 
-echo "== Fuji C-Chain: fee balance of the hub"
-once hubFunded "$HUB_RPC_URL" "$(get hub)" --value "$HUB_FUNDING"
+if [ -z "${SKIP_HUB:-}" ]; then
+  echo "== Fuji C-Chain: fee balance of the hub"
+  once hubFunded "$HUB_RPC_URL" "$(get hub)" --value "$HUB_FUNDING"
+fi
 
 echo "deployed, state in $state"
