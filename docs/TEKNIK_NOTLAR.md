@@ -141,6 +141,7 @@ Sunucu Dokploy'da (panel.solvador.com), "Carry Trade" projesinin `production` or
 | | |
 | --- | --- |
 | API ve explorer | `https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io` |
+| Cüzdan ve arayüz için RPC | `https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/rpc` |
 | Kalıcı adres | `api.carrytrade.fi` Dokploy'da tanımlı. DNS'te `api` için 35.158.13.211 adresine A kaydı açılınca çalışır |
 | Kaynak | Bu deponun `main` dalı, `server/Dockerfile`, derleme bağlamı depo kökü |
 | Kalıcı veri | `carrytrade-server-data` diski, `/data` altında SQLite dosyası |
@@ -150,7 +151,7 @@ Yeni sürüm için `main` dalına gönderdikten sonra Dokploy'da "Deploy" yeterl
 
 Aynı anahtarlarla ikinci bir sunucu çalıştırılmamalı. İkisi de fiyat yazıp likidasyon göndermeye çalışır ve işlem sıra numaraları çakışır. Yerelde denemek için yerel zincir kullanılır ya da `LIQUIDATOR_KEY` boş bırakılır ve `PRICE_PUSH_INTERVAL_MS=0` verilir.
 
-Arayüz API'ye doğrudan bu adresten bağlanır, CORS her kaynağa açıktır. `/explorer` altındaki sayfalar blokları, işlemleri ve adresleri L1'in RPC'sinden okur.
+Arayüz API'ye doğrudan bu adresten bağlanır, CORS her kaynağa açıktır. Cüzdana eklenecek ağın ve viem istemcisinin RPC adresi olarak düğümün kendi adresi yerine `/rpc` kullanılmalı: düğüm kısa sürede gelen çok isteği 429 ile reddeder, `/rpc` istekleri tek tek pakete toplar, reddedileni tekrarlar ve değişmeyen yanıtları bellekten verir. `/explorer` altındaki sayfalar blokları, işlemleri ve adresleri L1'in RPC'sinden okur.
 
 ## Sözleşmeler
 

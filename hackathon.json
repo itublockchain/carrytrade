@@ -28,7 +28,7 @@
   "l1": {
     "name": "Carrywall",
     "chainId": 818718,
-    "rpcUrl": "https://managed-nodes.avax.network/ext/bc/28PcrBUQ38uwtavwUsreMP6B1SHeJ3uUZZG3sULFA9xju8Kp5w/rpc",
+    "rpcUrl": "https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/rpc",
     "explorer": "https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/explorer",
     "gasToken": "USDC",
     "whyNotCChain": "Positions are funded in USDC and gas is paid in USDC, the native token of the L1, so a user holds one asset; on C-Chain gas is AVAX. Contract deployment is restricted at chain level with the deployer allow list, which the design uses to admit token issuers; on C-Chain deployment is open to everyone."

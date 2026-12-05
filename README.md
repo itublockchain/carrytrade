@@ -93,8 +93,8 @@ The scripted demo scenario (`server/scripts/smoke.ts`), run on 5 Dec 2026 agains
 | | |
 |---|---|
 | **Name / chain ID** | Carrywall / 818718 (Fuji). Subnet `22tGvVfYA5p18tvAdu6GENPPqeKaZBJpKG4GyEGVD3Q6s5fppX`, blockchain `28PcrBUQ38uwtavwUsreMP6B1SHeJ3uUZZG3sULFA9xju8Kp5w` |
-| **RPC URL** | `https://managed-nodes.avax.network/ext/bc/28PcrBUQ38uwtavwUsreMP6B1SHeJ3uUZZG3sULFA9xju8Kp5w/rpc` (managed testnet node of Builder Console, runs until 12 Dec 2026, rate limited) |
-| **Explorer** | https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/explorer (served by the project's server, reads from the RPC above) |
+| **RPC URL** | `https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/rpc`. Served by the project's server (`server/src/api/rpc.ts`): it passes calls on to the node, one batch at a time, repeats what the node refuses and keeps answers that cannot change. The node itself: `https://managed-nodes.avax.network/ext/bc/28PcrBUQ38uwtavwUsreMP6B1SHeJ3uUZZG3sULFA9xju8Kp5w/rpc`, a managed testnet node of Builder Console that runs until 12 Dec 2026 and refuses bursts of requests with HTTP 429 |
+| **Explorer** | https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/explorer (served by the project's server, reads from the node) |
 | **Gas token, validators, allowlists** | Gas token: USDC, 18 decimals, native. Validators: one managed node, Proof of Authority, validator manager contract on Fuji C-Chain at `0x7f9b258397f0b283c0b52c4da110b1d3037ab18c`. Allow lists: Contract Deployer Allow List and Native Minter are enabled with the deployer as admin. Transaction allow list is not enabled, anyone can transact |
 | **Why not C-Chain** | Positions are funded in USDC and gas is paid in USDC, so the user holds one asset. On C-Chain gas is AVAX. Deployment is restricted at chain level, which the design uses to admit token issuers. On C-Chain deployment is open to everyone. The plan also makes issuers the validators of the chain, which needs a validator set of its own |
 
@@ -141,7 +141,7 @@ TODO: screenshots of the web interface, once it is deployed.
 2. Open the position-opening transaction from section 3.2. One transaction emits the flash loan, the swap, `SupplyCollateral`, `Borrow` and `PositionOpened`.
 3. Open the liquidation transaction from section 3.2. The sender is the server's liquidator account, not the user.
 4. Markets with live rates: https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/markets. Tokens with price and yield: https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/tokens. Leaderboard: https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/leaderboard.
-5. Check any address or transaction yourself with the RPC URL in section 3.3, for example `cast code <address> --rpc-url <RPC>`.
+5. Check any address or transaction yourself over the RPC in section 3.3, for example `cast code 0x61B1d124D3CD912aD3b9Abb04f6319E7692484E6 --rpc-url https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/rpc`.
 
 To run the scenario yourself against a local chain, see section 11.
 
@@ -184,7 +184,7 @@ flowchart LR
 | `Registry`, `RateModel`, `WUSDC` | Roles and token identity cards, kinked rate curve, wrapper of the native USDC | Solidity |
 | `packages/math` | The same formulas as the contracts in TypeScript, for previews in the interface. Checked with a scenario table that both the TypeScript and the Solidity tests read | TypeScript |
 | `packages/abi` | ABIs, deployment addresses and the chain definition for the interface | TypeScript, viem |
-| `server` | Signs and pushes prices (demo mode), liquidates, indexes events into SQLite, serves the API and the explorer | Node 26, Express, viem |
+| `server` | Signs and pushes prices (demo mode), liquidates, indexes events into SQLite, serves the API, the explorer and the RPC endpoint for wallets | Node 26, Express, viem |
 
 **Key flows:** Opening 2x on lira against dollars with 200 USDC. The interface asks the server for a signed price packet. The user sends `open` with 200 native USDC and the packet. The router writes the prices to `PriceModule`, wraps the USDC, flash-borrows 200 WUSDC from `MarketEngine`, swaps 400 WUSDC into the lira rate token in `SwapPool` at the oracle price, supplies the tokens as the user's collateral, borrows 200 WUSDC in the user's name and repays the flash loan. If the collateral received is below `minCollateralOut` or the deadline has passed, everything reverts.
 
@@ -283,7 +283,7 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 | Liquidation by the server's bot | ✅ Working | Triggered on its own when the rate moved, transaction in section 3.2 |
 | Swap pool at the oracle price | ✅ Working | Two pools, seeded by the team |
 | Price module: signatures, staleness, jump limit | ✅ Working | The checks are real. The values fed in are mocked, see below |
-| Server: API, indexer, leaderboard, explorer | ✅ Working | Deployed, address in section 7 |
+| Server: API, indexer, leaderboard, explorer, RPC endpoint | ✅ Working | Deployed, address in section 7 |
 | USDC as the gas token | ✅ Working | Native token of the L1 |
 | Rate token and yen token | 🧪 Mocked | `mTRY` and `mJPY` are test tokens minted by the team. They stand in for a tokenized lira fund and a yen stablecoin |
 | Prices and yield | 🧪 Mocked | NAV and FX values are set and signed by the team's server with one key and moved from an admin endpoint. No Chainlink, Pyth or market data provider. The lira token's yield is a NAV that grows at a configured rate |
@@ -300,7 +300,7 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 - One price signer, run by the team. Before any real value the feeds have to come from an independent provider or several signers.
 - The pool trades at the last signed price. Whoever sees a new price first can trade against the old one.
 - The jump limit also blocks a real, large move until it has been walked there in steps. There is no confirmation path for it.
-- The L1 has one validator on a managed node that expires on 12 Dec 2026, and its RPC limits bursts of requests.
+- The L1 has one validator on a managed node that expires on 12 Dec 2026. Its RPC refuses bursts of requests, which is why wallets and the interface go through the server's `/rpc`.
 - The L1 makes blocks only when transactions arrive. Gas estimates run at the time of the last block and can come out too low, so senders have to add headroom (`server/src/gas.ts`).
 - No audit.
 
