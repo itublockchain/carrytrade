@@ -3,7 +3,7 @@
   "event": "defi-hackathon-2026-12",
   "project": {
     "name": "carrytrade.fi",
-    "oneLiner": "Carry trade exchange on its own Avalanche L1: earn one currency's interest rate, borrow another against it, and open the leveraged position in one transaction.",
+    "oneLiner": "A carry trade exchange on its own Avalanche L1: yield from other chains is locked there and minted here, and you earn one currency's interest while borrowing another.",
     "tracks": [
       "lending",
       "trading",

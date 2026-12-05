@@ -1,6 +1,6 @@
 # carrytrade.fi
 
-**A carry trade exchange on its own Avalanche L1: hold a token that earns one currency's interest rate, borrow another currency against it, and open the whole leveraged position in one transaction.**
+**A carry trade exchange on its own Avalanche L1: yield from other chains is locked there and minted here, and you earn one currency's interest while borrowing another.**
 
 Working name in the code and on chain: Carrywall. The L1 was created under that name before the project was renamed.
 
