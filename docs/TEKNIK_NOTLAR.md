@@ -140,9 +140,11 @@ Sunucu Dokploy'da (panel.solvador.com), "Carry Trade" projesinin `production` or
 
 | | |
 | --- | --- |
-| API ve explorer | `https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io` |
-| Cüzdan ve arayüz için RPC | `https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/rpc` |
-| Kalıcı adres | `api.carrytrade.fi` Dokploy'da tanımlı. DNS'te `api` için 35.158.13.211 adresine A kaydı açılınca çalışır |
+| API | `https://api.carrytrade.fi` |
+| Explorer | `https://api.carrytrade.fi/explorer` |
+| Cüzdan ve arayüz için RPC | `https://api.carrytrade.fi/rpc` |
+| DNS | `api.carrytrade.fi` Cloudflare üzerinden 35.158.13.211 adresindeki sunucuya gider |
+| Yedek adres | `https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io` aynı uygulamaya gider, Cloudflare'den geçmez |
 | Kaynak | Bu deponun `main` dalı, `server/Dockerfile`, derleme bağlamı depo kökü |
 | Kalıcı veri | `carrytrade-server-data` diski, `/data` altında SQLite dosyası |
 | Ayarlar | `server/.env.example` içindeki değişkenler Dokploy'un ortam değişkenlerinde durur |
