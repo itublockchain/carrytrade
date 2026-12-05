@@ -1,0 +1,12 @@
+.git
+**/node_modules
+contracts
+web
+chain
+**/.env
+**/.env.*
+!**/.env.example
+server/data
+**/*.db
+**/*.db-shm
+**/*.db-wal
