@@ -16,6 +16,7 @@ import type { DemoPriceSource } from "../price/demo.ts";
 import type { PricePusher } from "../price/pusher.ts";
 import { priceOf, type PriceSource } from "../price/source.ts";
 import { marketView, positionView, yieldOf, type MarketView } from "../views.ts";
+import { explorerRouter } from "./explorer.ts";
 
 export interface AppDeps {
   ctx: ChainContext;
@@ -343,6 +344,21 @@ export function createApp(deps: AppDeps): express.Express {
   app.post("/admin/push", admin, async (_req, res) => {
     res.json({ ok: true, txHash: await pusher.push() });
   });
+
+  // ---- explorer
+
+  app.use(
+    "/explorer",
+    explorerRouter({
+      ctx,
+      config,
+      store,
+      accounts: [
+        { address: demo?.signerAddress ?? null, label: "Price signer (server)" },
+        { address: liquidator.address, label: "Liquidator and price pusher (server)" },
+      ],
+    }),
+  );
 
   // ---- errors
 

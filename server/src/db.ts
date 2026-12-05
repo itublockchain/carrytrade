@@ -240,6 +240,11 @@ export class Store {
     return (rows as Row[]).map(toEvent);
   }
 
+  /** The newest events of every account and market, newest first. */
+  recentEvents(limit: number): EventRow[] {
+    return (this.sql("SELECT * FROM events ORDER BY block DESC, log_index DESC LIMIT ?").all(limit) as Row[]).map(toEvent);
+  }
+
   eventsNamed(name: string, sinceTimestamp = 0): EventRow[] {
     return (this.sql("SELECT * FROM events WHERE name = ? AND timestamp >= ? ORDER BY block, log_index").all(name, sinceTimestamp) as Row[]).map(toEvent);
   }

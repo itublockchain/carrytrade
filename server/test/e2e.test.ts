@@ -302,6 +302,40 @@ e2e("step 4: the rate slider moves and the health factor follows", async () => {
   assert.deepEqual(await server.liquidator.run(), [], "a healthy position must be left alone");
 });
 
+
+e2e("explorer: transactions, addresses and blocks are read from the chain", async () => {
+  const page = async (path: string) => {
+    const response = await fetch(`${server.url}${path}`);
+    return { status: response.status, html: await response.text() };
+  };
+  const pushed = await api("/admin/push", { method: "POST", token: ADMIN_TOKEN });
+  const hash: string = pushed.body.txHash;
+
+  const home = await page("/explorer");
+  assert.equal(home.status, 200);
+  assert.ok(home.html.includes("MarketEngine") && home.html.includes("PositionOpened"));
+
+  const tx = await page(`/explorer/tx/${hash}`);
+  assert.equal(tx.status, 200);
+  assert.ok(tx.html.includes("Success") && tx.html.includes("update()") && tx.html.includes("PriceModule"));
+  const block = /\/explorer\/block\/(\d+)/.exec(tx.html)![1];
+
+  const blockPage = await page(`/explorer/block/${block}`);
+  assert.equal(blockPage.status, 200);
+  assert.ok(blockPage.html.includes(hash.slice(0, 18)));
+
+  const account = await page(`/explorer/address/${alice.address}`);
+  assert.equal(account.status, 200);
+  assert.ok(account.html.includes("externally owned account") && account.html.includes("PositionOpened"));
+
+  const contract = await page(`/explorer/address/${d().marketEngine}`);
+  assert.ok(contract.html.includes("bytes of contract code") && contract.html.includes("MarketEngine"));
+
+  assert.equal((await page("/explorer/tx/0x1234")).status, 400);
+  assert.equal((await page(`/explorer/tx/0x${"00".repeat(32)}`)).status, 404);
+  assert.equal((await fetch(`${server.url}/explorer/search?q=${hash}`, { redirect: "manual" })).status, 302);
+});
+
 e2e("step 5: past the liquidation level the liquidator acts on its own", async () => {
   await api("/admin/fx", { method: "POST", token: ADMIN_TOKEN, body: { currency: "TRY", unitsPerUsd: "70" } });
   const unhealthy = (await api<any[]>(`/positions/${alice.address}`)).body[0];
