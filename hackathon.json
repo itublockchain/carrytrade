@@ -2,35 +2,169 @@
   "$schema": "https://avax-defi-hackathon.vercel.app/template/hackathon.schema.json",
   "event": "defi-hackathon-2026-12",
   "project": {
-    "name": "TODO",
-    "oneLiner": "TODO: one sentence, what it does and for whom",
-    "tracks": ["TODO: trading | lending | payments | infra | rwa | tokenization"]
+    "name": "carrytrade.fi",
+    "oneLiner": "Carry trade exchange on its own Avalanche L1: earn one currency's interest rate, borrow another against it, and open the leveraged position in one transaction.",
+    "tracks": [
+      "lending",
+      "trading",
+      "infra"
+    ]
   },
   "team": [
-    { "name": "TODO", "github": "TODO", "role": "TODO" }
+    {
+      "name": "Feyyaz Numan Cavlak",
+      "github": "feyyazcigim",
+      "role": "Product, contracts, server, L1"
+    }
   ],
   "links": {
-    "repository": "TODO: https://github.com/you/your-fork",
+    "repository": "https://github.com/itublockchain/carrytrade",
     "demoVideo": "TODO: public link, 2.5 minutes at most",
-    "liveDemo": "TODO: deployed frontend URL (Vercel or similar)",
+    "liveDemo": "TODO: deployed frontend URL",
     "pitchDeck": ""
   },
-  "network": "fuji",
-  "l1Bonus": false,
-  "l1": null,
+  "network": "l1",
+  "l1Bonus": true,
+  "l1": {
+    "name": "Carrywall",
+    "chainId": 818718,
+    "rpcUrl": "https://managed-nodes.avax.network/ext/bc/28PcrBUQ38uwtavwUsreMP6B1SHeJ3uUZZG3sULFA9xju8Kp5w/rpc",
+    "explorer": "https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io/explorer",
+    "gasToken": "USDC",
+    "whyNotCChain": "Positions are funded in USDC and gas is paid in USDC, the native token of the L1, so a user holds one asset; on C-Chain gas is AVAX. Contract deployment is restricted at chain level with the deployer allow list, which the design uses to admit token issuers; on C-Chain deployment is open to everyone."
+  },
   "deployments": [
     {
-      "name": "TODO: contract name",
-      "role": "TODO: what it does in the product",
-      "chainId": 43113,
-      "address": "0x0000000000000000000000000000000000000000",
-      "deployTx": "",
+      "name": "WUSDC",
+      "role": "Wraps the native USDC of the L1 into an ERC-20: funding unit of the dollar market, quote token of both pools",
+      "chainId": 818718,
+      "address": "0x5Ff17e4dFa558cDD5C762dCFF83B691f6D7bd08F",
+      "deployTx": "0x342e1ebb38732539a77b3759a85360b7c5e9123c05b4fccca681765babd4e9f1",
+      "verified": false
+    },
+    {
+      "name": "MockYieldToken (mTRY)",
+      "role": "Test rate token that stands in for a tokenized lira money market fund; collateral of both markets",
+      "chainId": 818718,
+      "address": "0x2165904d5EA328478aa833a0E0fD0646129D5d45",
+      "deployTx": "0x29d59ddd7c3d1e49d7e3392d065a2e78cef21085d01742f8b1ee98022d45778c",
+      "verified": false
+    },
+    {
+      "name": "MockFundingToken (mJPY)",
+      "role": "Test yen stablecoin; funding unit of the yen market",
+      "chainId": 818718,
+      "address": "0xc4b178Da7a5E8A1312f6648d870aeFE70A4eF05f",
+      "deployTx": "0x9b64d2de32c245821ecd822b57b264ff31a6dc91ec3ddf8ce8793b9d720d3d8d",
+      "verified": false
+    },
+    {
+      "name": "Registry",
+      "role": "Roles of the protocol and the identity card, mint cap and access rule of every listed token",
+      "chainId": 818718,
+      "address": "0x031AEe017de0b183F9dc2a41e6746793166Db17a",
+      "deployTx": "0x87fb6b3ba2d9cd1dc302c9a2eb54a88bed746cf0ff5cb334a625f4f2e8b91613",
+      "verified": false
+    },
+    {
+      "name": "PriceModule",
+      "role": "Verifies signed NAV and FX updates, enforces staleness and the jump limit, prices a token as NAV x FX",
+      "chainId": 818718,
+      "address": "0x4283a4bc39Dd18fBd8A03065094312828B8fF7B4",
+      "deployTx": "0xebddd94372ef98b16812aa557aaf5e77cf421c817a8ebb8af3949f6026f8a978",
+      "verified": false
+    },
+    {
+      "name": "RateModel (USDC market)",
+      "role": "Kinked interest rate curve of the dollar market",
+      "chainId": 818718,
+      "address": "0x596f568099DD78ac5Ce6f5c3260315A7D25e105e",
+      "deployTx": "0x9bf044a115d2125217fb7038e4447a8ab23bf99ed650a3d580261d13028dc579",
+      "verified": false
+    },
+    {
+      "name": "RateModel (yen market)",
+      "role": "Kinked interest rate curve of the yen market",
+      "chainId": 818718,
+      "address": "0x6C30c995a77D74907d17017E663D257b646bFa80",
+      "deployTx": "0x3085fabdf1ec1a1bc0cbb5ad3e5984b393e67ea31ce2b1834df1ee1e819d8b24",
+      "verified": false
+    },
+    {
+      "name": "MarketEngine",
+      "role": "Isolated lending markets: supply, collateral, borrow, repay, liquidation, flash loans",
+      "chainId": 818718,
+      "address": "0x61B1d124D3CD912aD3b9Abb04f6319E7692484E6",
+      "deployTx": "0xe9471d50b8ae6c4f96af403056496ff569dc43180b53f38c78309a45a1ee9910",
+      "verified": false
+    },
+    {
+      "name": "SwapPool",
+      "role": "Swaps rate tokens and funding units at the oracle price with a fee",
+      "chainId": 818718,
+      "address": "0xA82d68f2DbB404656E1A1d0afc743Da7d5f0ADda",
+      "deployTx": "0xfda0abf7721dd618292627202f0a0af87f6e1018c22938b012f7cfb2c5a56722",
+      "verified": false
+    },
+    {
+      "name": "CarryRouter",
+      "role": "Opens and closes a leveraged carry position in one transaction",
+      "chainId": 818718,
+      "address": "0xf27a837b4F9487D8CBcfC96614d0342216a7AC1b",
+      "deployTx": "0xc6d6195bb7f50a5fe728c054f92d4c99839a11f180522e101a09fe8d687e43f6",
+      "verified": false
+    },
+    {
+      "name": "Multicall3",
+      "role": "Batched reads for the interface and the server",
+      "chainId": 818718,
+      "address": "0x302616ee0951a5E34e52A81C8d9c8A09A67211E5",
+      "deployTx": "0xfe7e6f394a7807764c77c9f8df1d51f77ee646bad33df3dfb4605bc1e1cfbdd8",
       "verified": false
     }
   ],
   "demoTransactions": [
-    { "what": "TODO: the user action this transaction shows", "chainId": 43113, "txHash": "" }
+    {
+      "what": "A test account opens a 2x lira/USDC carry position with 200 USDC in one transaction (CarryRouter.open)",
+      "chainId": 818718,
+      "txHash": "0x05642c9db614be63401ef4ad6b92fffa11feccdccb23db85a1e04151a5512d53"
+    },
+    {
+      "what": "The server pushes a signed price update: the lira weakens from 48 to 60 per dollar",
+      "chainId": 818718,
+      "txHash": "0x43ff68909ee1b21f90e21ece86655eb6cab92e98b1a4c89f9f6c62a2fdd4ba12"
+    },
+    {
+      "what": "Second price update to 70 lira per dollar: the position falls below the liquidation threshold",
+      "chainId": 818718,
+      "txHash": "0x5f34af9af86ded12bbb6a5fcd4fd8732b32f44bd9c327bf8af778f3ce328bacb"
+    },
+    {
+      "what": "The server's liquidator repays half the debt and takes collateral with the 8% premium (MarketEngine.liquidate)",
+      "chainId": 818718,
+      "txHash": "0x2282575b3c483db9d52131415f7a9b27a4102adbb2b4647def6e316e648cdc02"
+    },
+    {
+      "what": "Price update back to 58 lira per dollar",
+      "chainId": 818718,
+      "txHash": "0x23f1020eac5f620877ea1eff349cc2c513af95f525ea723709f98543cc176aeb"
+    },
+    {
+      "what": "Price update back to 48 lira per dollar",
+      "chainId": 818718,
+      "txHash": "0x292a93b267d340f4adaf491ac8b0eea9832ea3772e3fe4c18ef06d4112c105e9"
+    },
+    {
+      "what": "The account closes the position in one transaction and receives native USDC (CarryRouter.close)",
+      "chainId": 818718,
+      "txHash": "0x959ba601a23a09719abcf5f8cd10eac5c4fc1d8a89e5a541c84536e89cd91055"
+    }
   ],
-  "mocked": [],
-  "aiTools": "TODO: which AI tools you used and what for, or None"
+  "mocked": [
+    "mTRY (rate token) and mJPY (yen stablecoin) are test tokens minted by the team. They stand in for a tokenized lira fund and a real yen stablecoin.",
+    "Prices: NAV and FX values are set and signed by the team's own server with one key and moved from an admin endpoint. No Chainlink, Pyth or market data provider is connected. The yield of mTRY is a NAV that grows at a configured rate.",
+    "USDC on the L1 is the chain's genesis supply, not Circle's USDC bridged from C-Chain. The ICTT gateway contract is written and tested but not deployed.",
+    "Liquidity in the pools and lending markets was seeded by the team from the deployer account."
+  ],
+  "aiTools": "Claude Code (Anthropic) wrote most of the contracts, tests, server and documentation from the team's design documents, and ran the deployment and the scenario runs, under the team's direction."
 }
