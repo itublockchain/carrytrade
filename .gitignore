@@ -1,24 +1,44 @@
-# dependencies
-node_modules/
-
-# foundry
-contracts/out/
-contracts/cache/
-contracts/broadcast/
-
-# build output
-dist/
-*.tsbuildinfo
-
-# secrets and local state
+# Secrets: never commit these
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+
+# Dependencies and builds
+node_modules/
+dist/
+build/
+out/
+.next/
+target/
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.tsbuildinfo
+
+# Contracts tooling
+cache/
+artifacts/
+contracts/out/
+contracts/cache/
+# Broadcast records of real deployments are kept as evidence. Local runs, dry runs
+# and the timestamped copies are not.
+contracts/broadcast/*/31337/
+contracts/broadcast/**/dry-run/
+contracts/broadcast/**/run-[0-9]*.json
+contracts/broadcast/**/*.lock
+
+# Local state of the server
 *.db
 *.db-shm
 *.db-wal
 
-# OS / editor
+# OS and editors
 .DS_Store
 .idea/
-.vscode/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/mcp.json
+*.log
