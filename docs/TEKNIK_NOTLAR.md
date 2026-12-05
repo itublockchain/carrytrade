@@ -34,7 +34,7 @@ Bu repo zincir tarafını, backend'i ve ikisinin ortak kitaplıklarını içerir
 Gerekenler: Node 24 ya da üstü, pnpm, Foundry.
 
 ```sh
-git clone --recurse-submodules https://github.com/itublockchain/carrywall.git
+git clone --recurse-submodules https://github.com/itublockchain/carrytrade.git
 cd carrywall
 pnpm install
 ```
@@ -133,6 +133,24 @@ Bu zincirin iki özelliği hem sunucuyu hem arayüzü etkiler.
 - Sunucunun dakikada bir yaptığı fiyat yazımı zincirin saatini de ilerletir. Sunucu kapalıyken paketler eskir ve işlemler `StalePrice` ile geri döner.
 
 **RPC eşzamanlı istekleri sınırlar.** Kısa sürede çok istek gelince 429 döner. Sunucu aynı anda yapılan çağrıları tek JSON-RPC paketinde toplar, son bloğu birkaç saniye yeniden kullanır ve reddedilen isteği bekleyerek tekrarlar. Arayüzde de toplu okuma (Multicall3, adresi dağıtım dosyasında) ve seyrek yoklama kullanılmalı. `forge script` bu yüzden yarıda kalabilir: dağıtım `--slow --compute-units-per-second 15` ile, kesilirse `--resume` ile sürdürülür. Tohumlama için `contracts/script/seed-sequential.sh` var, işlemleri tek tek gönderir.
+
+## Sunucu yayını
+
+Sunucu Dokploy'da (panel.solvador.com), "Carry Trade" projesinin `production` ortamında `carrytrade-server` uygulaması olarak çalışır ve L1'e bağlıdır.
+
+| | |
+| --- | --- |
+| API ve explorer | `https://carrytrade-server-dohu0o-b2eb86-35-158-13-211.sslip.io` |
+| Kalıcı adres | `api.carrytrade.fi` Dokploy'da tanımlı. DNS'te `api` için 35.158.13.211 adresine A kaydı açılınca çalışır |
+| Kaynak | Bu deponun `main` dalı, `server/Dockerfile`, derleme bağlamı depo kökü |
+| Kalıcı veri | `carrytrade-server-data` diski, `/data` altında SQLite dosyası |
+| Ayarlar | `server/.env.example` içindeki değişkenler Dokploy'un ortam değişkenlerinde durur |
+
+Yeni sürüm için `main` dalına gönderdikten sonra Dokploy'da "Deploy" yeterlidir. Otomatik yayın açık değildir.
+
+Aynı anahtarlarla ikinci bir sunucu çalıştırılmamalı. İkisi de fiyat yazıp likidasyon göndermeye çalışır ve işlem sıra numaraları çakışır. Yerelde denemek için yerel zincir kullanılır ya da `LIQUIDATOR_KEY` boş bırakılır ve `PRICE_PUSH_INTERVAL_MS=0` verilir.
+
+Arayüz API'ye doğrudan bu adresten bağlanır, CORS her kaynağa açıktır. `/explorer` altındaki sayfalar blokları, işlemleri ve adresleri L1'in RPC'sinden okur.
 
 ## Sözleşmeler
 
