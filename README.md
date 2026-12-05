@@ -184,7 +184,7 @@ To run the scenario yourself against a local chain, see section 11.
 
 ```mermaid
 flowchart LR
-    User([User]) --> Frontend[Web interface, not deployed yet]
+    User([User]) --> Frontend[Web interface]
     Frontend --> Wallet[Wallet]
     Frontend -->|prices, positions, history| Indexer
     Wallet -->|open, close| Router[CarryRouter]
@@ -251,7 +251,7 @@ flowchart LR
 | Layer | Technology | Why this choice |
 |---|---|---|
 | Contracts | Solidity 0.8.28, Foundry, OpenZeppelin Contracts 5.7 | Fuzz and invariant tests in the same tool as the unit tests. OpenZeppelin for ERC-20, ECDSA, reentrancy guard and ERC-4626 |
-| Frontend | Not in this repository yet | N/A |
+| Frontend | React 19, Vite, wagmi and viem, Tailwind | A single page app in `web/` that reads the server's API and sends transactions through the wallet. It uses the same `packages/math` and `packages/abi` as the server, so previews match the contracts |
 | Backend / indexing | Node 26 running TypeScript directly, Express 5, viem, SQLite (`node:sqlite`) | No build step and no external database. One process signs prices, liquidates, indexes and serves the API |
 | Oracles / data | Own pull oracle: signed NAV and FX updates verified by `PriceModule`. For the bridged token the values are read from Aave's wrapper and Chainlink's EUR / USD feed on Sepolia | A rate token needs two feeds with different staleness rules, and no feed provider is connected to a new L1. For the lira token the values are mocked (section 13) |
 | Cross-chain | Chainlink CCIP from the source chain to C-Chain, Avalanche ICM from C-Chain to the L1 | CCIP does not reach a new L1 and ICM does not leave Avalanche. C-Chain is where the two meet |
@@ -306,7 +306,8 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 ├── packages/
 │   ├── math/         the protocol's formulas in TypeScript, and scenarios.json shared with the Solidity tests
 │   └── abi/          ABIs, addresses per chain, chain definition for viem
-├── server/           price signer and pusher, liquidator, indexer, API, explorer, Dockerfile
+├── server/           price signer and pusher, liquidator, indexer, API, explorer, relayer, Dockerfile
+├── web/              the interface: carry builder, markets, positions, bridge and demo pages
 ├── chain/            notes on the L1 setup
 ├── docs/             technical notes (Turkish), participant guide and examples of the template
 ├── hackathon.json    facts for the jury and the judge tool
@@ -351,7 +352,7 @@ Running everything against a local anvil chain (deploy, seed, server, scenario) 
 | Name | Role in this project | GitHub | Contact (X / LinkedIn) |
 |---|---|---|---|
 | Feyyaz Numan Cavlak | Product, contracts, server, L1 | [feyyazcigim](https://github.com/feyyazcigim) | via GitHub |
-| TODO: other team members, if any | TODO | TODO | TODO |
+| barisbice1 | Web interface | [barisbice1](https://github.com/barisbice1) | via GitHub |
 
 **After the hackathon:** TODO: whether the team keeps building and how much time it can give. The written plan continues with a test network league and a capped launch (next steps above).
 
