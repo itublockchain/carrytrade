@@ -1,6 +1,6 @@
 import { marketEngineAbi, mockTokenAbi, swapPoolAbi, wusdcAbi } from "@carrywall/abi";
-import { WAD, mulDivDown } from "@carrywall/math";
-import { maxUint256, parseEventLogs, type Address, type Hex } from "viem";
+import { BPS, WAD, mulDivDown } from "@carrywall/math";
+import { maxUint256, parseEventLogs, zeroAddress, type Address, type Hex } from "viem";
 
 import type { ChainContext } from "../chain.ts";
 import type { Config } from "../config.ts";
@@ -129,8 +129,13 @@ export class Liquidator {
         functionName: "balanceOf",
         args: [wallet.account.address],
       });
+      // With a GuaranteeVault connected the engine also takes a fifth of the premium
+      // from the liquidator, so the balance has to stretch a little further.
+      const vault = await this.ctx.publicClient.readContract({ address: engine, abi: marketEngineAbi, functionName: "guaranteeVault" });
+      const insuranceShare = vault === zeroAddress ? 0n : mulDivDown(market.liqBonus, 2_000n, BPS);
+      const affordable = mulDivDown(balance, WAD, WAD + insuranceShare);
       const wanted = mulDivDown(position.debt, market.closeFactor, WAD);
-      const repayAssets = wanted < balance ? wanted : balance;
+      const repayAssets = wanted < affordable ? wanted : affordable;
       if (repayAssets === 0n) {
         this.log.warn("no funds to liquidate with", { token: this.ctx.token(debtToken).symbol });
         return { ...result, skipped: `the liquidator holds no ${this.ctx.token(debtToken).symbol}` };

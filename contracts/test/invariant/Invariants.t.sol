@@ -18,8 +18,13 @@ import {Handler} from "./Handler.sol";
 contract InvariantsTest is Test {
     Handler internal handler;
 
+    /// The demo system: no guarantee layer.
+    function _withVault() internal pure virtual returns (bool) {
+        return false;
+    }
+
     function setUp() public {
-        handler = new Handler();
+        handler = new Handler(_withVault());
         targetContract(address(handler));
         targetSelector(FuzzSelector({addr: address(handler), selectors: handler.selectors()}));
     }
@@ -48,5 +53,17 @@ contract InvariantsTest is Test {
 
     function invariant_poolReserves() public view {
         handler.checkPoolReserves();
+    }
+
+    function invariant_vaultHoldsItsInsurance() public view {
+        handler.checkVaultHoldsItsInsurance();
+    }
+}
+
+/// @notice The same rules with the GuaranteeVault connected: the insurance fund takes
+/// its share of fees and premiums and pays bad debt before the lenders do.
+contract InvariantsWithVaultTest is InvariantsTest {
+    function _withVault() internal pure override returns (bool) {
+        return true;
     }
 }

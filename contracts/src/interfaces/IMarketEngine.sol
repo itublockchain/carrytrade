@@ -56,6 +56,10 @@ interface IMarketEngine {
 
     function setFeeRecipient(address newFeeRecipient) external;
 
+    /// @notice Connects the guarantee layer. With the zero address the engine behaves as
+    /// in the demo: no insurance share, bad debt goes straight to the lenders.
+    function setGuaranteeVault(address vault) external;
+
     // ---- interest
 
     function accrue(bytes32 id) external;
@@ -117,6 +121,8 @@ interface IMarketEngine {
     function allMarkets() external view returns (bytes32[] memory);
 
     function feeRecipient() external view returns (address);
+
+    function guaranteeVault() external view returns (address);
 
     function priceModule() external view returns (IPriceModule);
 }

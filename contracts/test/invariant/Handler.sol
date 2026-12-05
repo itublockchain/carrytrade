@@ -5,6 +5,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
+import {GuaranteeVault} from "../../src/GuaranteeVault.sol";
 import {CloseParams, OpenParams} from "../../src/interfaces/ICarryRouter.sol";
 import {MarketConfig, MarketState, Position} from "../../src/interfaces/IMarketEngine.sol";
 import {FxSource} from "../../src/interfaces/IPriceModule.sol";
@@ -25,6 +26,8 @@ contract Handler is BaseTest {
     uint128 internal constant LIRA_MINT_CAP = 400_000_000e18;
 
     address internal keeper = makeAddr("keeper");
+    /// Present when the handler runs with the guarantee layer connected.
+    GuaranteeVault internal vault;
     address[] internal actors;
     bytes32[] internal markets;
     address[] internal holders;
@@ -36,7 +39,7 @@ contract Handler is BaseTest {
     mapping(bytes32 => uint256) internal lastSharePrice;
     bool internal badDebtThisCall;
 
-    constructor() {
+    constructor(bool withVault) {
         setUp();
         _seedLending();
         _seedPools();
@@ -44,6 +47,14 @@ contract Handler is BaseTest {
         actors = [alice, bob, stranger, liquidator];
         markets = [liraUsdc, liraYen];
         holders = [alice, bob, stranger, liquidator, lender, feeRecipient, admin, keeper, address(router)];
+
+        if (withVault) {
+            vault = new GuaranteeVault(engine, registry, IERC20(address(wusdc)));
+            vm.prank(admin);
+            engine.setGuaranteeVault(address(vault));
+            // the vault holds supply shares: its part of the interest fee
+            holders.push(address(vault));
+        }
 
         vm.prank(admin);
         registry.setCaps(address(lira), LIRA_MINT_CAP, type(uint128).max);
@@ -269,7 +280,8 @@ contract Handler is BaseTest {
         if (debt == 0) return;
 
         repayAssets = bound(repayAssets, 1, debt);
-        _mint(engine.config(id).debt, keeper, repayAssets);
+        // with a vault connected the liquidator also pays a fifth of the premium
+        _mint(engine.config(id).debt, keeper, repayAssets + repayAssets / 50 + 1);
 
         uint256 healthBefore = engine.healthFactor(id, who);
         uint256 supplyBefore = engine.state(id).totalSupplyAssets;
@@ -385,6 +397,18 @@ contract Handler is BaseTest {
         engine.accrue(liraYen);
     }
 
+    /// Anyone may turn the vault's fee shares into insurance money, as far as the pool has it idle.
+    function harvest(uint256 marketSeed, uint256 shares) external action {
+        if (address(vault) == address(0)) return;
+        bytes32 id = _market(marketSeed);
+        uint256 owned = engine.position(id, address(vault)).supplyShares;
+        if (owned == 0) return;
+        try vault.harvest(id, bound(shares, 1, owned)) {}
+        catch (bytes memory err) {
+            _expect(err, _one(Errors.InsufficientLiquidity.selector), "harvest");
+        }
+    }
+
     // =========================================================================
     // resting state checks
     // =========================================================================
@@ -438,6 +462,13 @@ contract Handler is BaseTest {
         assertEq(minted, lira.totalSupply(), "7: minted is not the supply");
     }
 
+    /// The vault holds at least what its insurance ledger says, for every funding unit.
+    function checkVaultHoldsItsInsurance() external view {
+        if (address(vault) == address(0)) return;
+        assertGe(wusdc.balanceOf(address(vault)), vault.insurance(address(wusdc)), "vault: WUSDC");
+        assertGe(yen.balanceOf(address(vault)), vault.insurance(address(yen)), "vault: yen");
+    }
+
     /// The pool's books never show more than the pool holds.
     function checkPoolReserves() external view {
         Pool memory a = pool.pools(liraPool);
@@ -448,7 +479,7 @@ contract Handler is BaseTest {
     }
 
     function selectors() external pure returns (bytes4[] memory s) {
-        s = new bytes4[](13);
+        s = new bytes4[](14);
         s[0] = this.supply.selector;
         s[1] = this.withdraw.selector;
         s[2] = this.supplyCollateral.selector;
@@ -462,6 +493,7 @@ contract Handler is BaseTest {
         s[10] = this.growFundValue.selector;
         s[11] = this.toggleWeekend.selector;
         s[12] = this.passTime.selector;
+        s[13] = this.harvest.selector;
     }
 
     function summary() external view returns (bytes4[] memory s, uint256[] memory counts) {

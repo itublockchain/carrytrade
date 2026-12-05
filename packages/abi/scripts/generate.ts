@@ -22,6 +22,7 @@ const CONTRACTS: Array<[contract: string, exportName: string]> = [
   ["Registry", "registryAbi"],
   ["RateModel", "rateModelAbi"],
   ["AccessList", "accessListAbi"],
+  ["GuaranteeVault", "guaranteeVaultAbi"],
   ["WUSDC", "wusdcAbi"],
   ["MockToken", "mockTokenAbi"],
   ["Multicall3", "multicall3Abi"],

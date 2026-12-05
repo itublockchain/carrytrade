@@ -46,6 +46,14 @@ library Errors {
     error PoolPaused(bytes32 poolId);
     error Slippage();
 
+    // ---- GuaranteeVault
+    /// @dev The bond is held by the requirement or by the exit delay.
+    error BondLocked();
+    error OpenClaims();
+    error InvalidClaimStatus(uint256 id);
+    error DisputeWindowOpen(uint256 id);
+    error DisputeWindowClosed(uint256 id);
+
     // ---- CarryRouter
     error Reentrancy();
     error Expired();

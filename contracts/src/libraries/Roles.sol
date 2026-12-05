@@ -14,4 +14,6 @@ library Roles {
     /// @dev May call Registry.consume and Registry.release. The sample tokens in the
     /// demo, the Gateway afterwards.
     bytes32 internal constant MINTER = keccak256("MINTER");
+    /// @dev Watches the reserve proof of the issuers and may raise a claim against a bond.
+    bytes32 internal constant AUDITOR = keccak256("AUDITOR");
 }

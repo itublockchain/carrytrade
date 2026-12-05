@@ -41,6 +41,9 @@ library Events {
     event MarketPausedSet(bytes32 indexed id, bool paused);
     event FeeRecipientSet(address indexed feeRecipient);
     event Flash(address indexed caller, address indexed token, uint256 amount);
+    event GuaranteeVaultSet(address indexed vault);
+    /// @dev Bad debt the insurance fund paid. BadDebt carries only what reached the lenders.
+    event BadDebtCovered(bytes32 indexed id, address indexed borrower, uint256 amount);
 
     // ---- PriceModule
     event PriceUpdated(bytes32 indexed feedId, uint128 value, uint40 timestamp, FxSource source);
@@ -60,6 +63,19 @@ library Events {
     event LiquidityAdded(bytes32 indexed poolId, uint256 baseIn, uint256 quoteIn);
     event LiquidityRemoved(bytes32 indexed poolId, uint256 baseOut, uint256 quoteOut);
     event PoolPausedSet(bytes32 indexed poolId, bool paused);
+
+    // ---- GuaranteeVault
+    event BondDeposited(address indexed issuer, uint256 amount);
+    event BondExitRequested(address indexed issuer, uint256 availableAt);
+    event BondExitCancelled(address indexed issuer);
+    event BondWithdrawn(address indexed issuer, address receiver, uint256 amount);
+    event BondRequiredSet(address indexed issuer, uint128 required);
+    event InsuranceFunded(address indexed token, address indexed from, uint256 amount);
+    event InsurancePaid(bytes32 indexed marketId, address indexed token, uint256 amount);
+    event ClaimRaised(uint256 indexed id, address indexed issuer, address asset, uint128 amount);
+    event ClaimDisputed(uint256 indexed id);
+    event ClaimResolved(uint256 indexed id, bool upheld);
+    event ClaimExecuted(uint256 indexed id, address indexed issuer, uint256 cut);
 
     // ---- CarryRouter
     event PositionOpened(

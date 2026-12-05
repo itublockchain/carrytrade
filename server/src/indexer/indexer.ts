@@ -19,6 +19,7 @@ const POSITION_EVENTS: Record<string, string> = {
   Repay: "onBehalf",
   Liquidate: "borrower",
   BadDebt: "borrower",
+  BadDebtCovered: "borrower",
 };
 
 /** Events that are about an address without changing an engine position. */

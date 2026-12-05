@@ -7,6 +7,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import {RegistryAuth} from "./base/RegistryAuth.sol";
+import {IGuaranteeVault} from "./interfaces/IGuaranteeVault.sol";
 import {IFlashReceiver, IMarketEngine, MarketConfig, MarketState, Position} from "./interfaces/IMarketEngine.sol";
 import {IPriceModule} from "./interfaces/IPriceModule.sol";
 import {IRateModel} from "./interfaces/IRateModel.sol";
@@ -40,11 +41,16 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
     uint256 internal constant WAD = MathLib.WAD;
     uint256 internal constant BPS = 10_000;
     uint256 internal constant YEAR = 365 days;
+    /// @notice A fifth of the protocol's interest fee and of every liquidation premium
+    /// goes to the insurance fund, once a GuaranteeVault is connected.
+    uint256 public constant INSURANCE_SHARE_BPS = 2000;
 
     /// @inheritdoc IMarketEngine
     IPriceModule public immutable priceModule;
     /// @inheritdoc IMarketEngine
     address public feeRecipient;
+    /// @inheritdoc IMarketEngine
+    address public guaranteeVault;
 
     mapping(bytes32 => MarketConfig) internal _config;
     mapping(bytes32 => MarketState) internal _state;
@@ -117,6 +123,12 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
         if (newFeeRecipient == address(0)) revert Errors.ZeroAddress();
         feeRecipient = newFeeRecipient;
         emit Events.FeeRecipientSet(newFeeRecipient);
+    }
+
+    /// @inheritdoc IMarketEngine
+    function setGuaranteeVault(address vault) external onlyRole(Roles.OWNER) {
+        guaranteeVault = vault;
+        emit Events.GuaranteeVaultSet(vault);
     }
 
     // =========================================================================
@@ -302,19 +314,53 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
 
         emit Events.Liquidate(id, msg.sender, borrower, repaid, seized);
 
-        if (p.collateral == 0 && p.borrowShares != 0) {
-            uint256 badDebt = MathLib.min(
-                uint256(p.borrowShares).toAssetsUp(s.totalBorrowAssets, s.totalBorrowShares), s.totalBorrowAssets
-            );
-            s.totalBorrowAssets -= uint128(badDebt);
-            s.totalSupplyAssets -= uint128(badDebt);
-            s.totalBorrowShares -= p.borrowShares;
-            p.borrowShares = 0;
-            emit Events.BadDebt(id, borrower, badDebt);
-        }
+        address vault = guaranteeVault;
+        if (p.collateral == 0 && p.borrowShares != 0) _writeOff(id, c.debt, s, p, borrower, vault);
 
         IERC20(c.debt).safeTransferFrom(msg.sender, address(this), repaid);
+        if (vault != address(0)) _payInsuranceShare(c, repaid, vault);
         IERC20(c.collateral).safeTransfer(msg.sender, seized);
+    }
+
+    /// @dev Step 7. The insurance fund is asked first. Only what it cannot pay is taken
+    /// from the supply total, which is how the loss reaches the lenders of this market.
+    function _writeOff(
+        bytes32 id,
+        address debt,
+        MarketState storage s,
+        Position storage p,
+        address borrower,
+        address vault
+    ) internal {
+        uint256 badDebt = MathLib.min(
+            uint256(p.borrowShares).toAssetsUp(s.totalBorrowAssets, s.totalBorrowShares), s.totalBorrowAssets
+        );
+        uint256 covered = vault == address(0) ? 0 : _cover(id, debt, badDebt, vault);
+
+        s.totalBorrowAssets -= uint128(badDebt);
+        s.totalSupplyAssets -= uint128(badDebt - covered);
+        s.totalBorrowShares -= p.borrowShares;
+        p.borrowShares = 0;
+
+        if (covered != 0) emit Events.BadDebtCovered(id, borrower, covered);
+        if (covered != badDebt) emit Events.BadDebt(id, borrower, badDebt - covered);
+    }
+
+    /// @dev Counts what actually arrived. A vault that fails must not be able to stop
+    /// liquidations, so its failure means nothing was covered.
+    function _cover(bytes32 id, address debt, uint256 badDebt, address vault) internal returns (uint256 covered) {
+        uint256 balanceBefore = IERC20(debt).balanceOf(address(this));
+        try IGuaranteeVault(vault).coverBadDebt(id, badDebt) {} catch {}
+        covered = MathLib.min(IERC20(debt).balanceOf(address(this)) - balanceBefore, badDebt);
+    }
+
+    /// @dev A fifth of the premium, paid by the liquidator in the debt token on top of
+    /// the repayment. With an 8% bonus the liquidator keeps 6.4%.
+    function _payInsuranceShare(MarketConfig storage c, uint256 repaid, address vault) internal {
+        uint256 share = repaid.mulDivDown(c.liqBonus, WAD).mulDivDown(INSURANCE_SHARE_BPS, BPS);
+        if (share == 0) return;
+        IERC20(c.debt).safeTransferFrom(msg.sender, vault, share);
+        try IGuaranteeVault(vault).onInsuranceReceived(c.debt, share) {} catch {}
     }
 
     // =========================================================================
@@ -486,7 +532,10 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
             s.totalBorrowAssets = borrowAssets.toUint128();
             if (feeShares != 0) {
                 s.totalSupplyShares = supplyShares.toUint128();
-                _position[id][feeRecipient].supplyShares += feeShares.toUint128();
+                address vault = guaranteeVault;
+                uint256 toVault = vault == address(0) ? 0 : feeShares.mulDivDown(INSURANCE_SHARE_BPS, BPS);
+                if (toVault != 0) _position[id][vault].supplyShares += toVault.toUint128();
+                _position[id][feeRecipient].supplyShares += (feeShares - toVault).toUint128();
             }
         }
         emit Events.Accrue(id, rate, interest, feeShares);
