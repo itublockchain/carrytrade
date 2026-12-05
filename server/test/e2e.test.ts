@@ -336,6 +336,43 @@ e2e("explorer: transactions, addresses and blocks are read from the chain", asyn
   assert.equal((await fetch(`${server.url}/explorer/search?q=${hash}`, { redirect: "manual" })).status, 302);
 });
 
+
+e2e("rpc: calls are passed on to the node, single or in a batch", async () => {
+  const rpc = async (body: unknown) => {
+    const response = await fetch(`${server.url}/rpc`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: response.status, body: (await response.json()) as any };
+  };
+
+  const chain = await rpc({ jsonrpc: "2.0", id: 7, method: "eth_chainId", params: [] });
+  assert.deepEqual(chain.body, { jsonrpc: "2.0", id: 7, result: "0x7a69" });
+
+  const pushed = await api("/admin/push", { method: "POST", token: ADMIN_TOKEN });
+  const batch = await rpc([
+    { jsonrpc: "2.0", id: "a", method: "eth_getCode", params: [d().marketEngine, "latest"] },
+    { jsonrpc: "2.0", id: "b", method: "eth_getTransactionReceipt", params: [pushed.body.txHash] },
+    { jsonrpc: "2.0", id: "c", method: "eth_getBalance", params: [alice.address, "latest"] },
+  ]);
+  assert.equal(batch.body.length, 3);
+  assert.deepEqual(batch.body.map((r: any) => r.id), ["a", "b", "c"]);
+  assert.ok(batch.body[0].result.length > 1_000);
+  assert.equal(batch.body[1].result.status, "0x1");
+  assert.ok(BigInt(batch.body[2].result) > 0n);
+
+  // a mined receipt is answered from memory the second time, and is the same
+  const again = await rpc({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [pushed.body.txHash] });
+  assert.deepEqual(again.body.result, batch.body[1].result);
+
+  // an error of the node comes back as it is
+  const reverted = await rpc({ jsonrpc: "2.0", id: 2, method: "eth_call", params: [{ to: d().marketEngine, data: "0xdeadbeef" }, "latest"] });
+  assert.ok(reverted.body.error);
+
+  // only the public namespaces are passed on
+  const closed = await rpc({ jsonrpc: "2.0", id: 3, method: "anvil_setBalance", params: [alice.address, "0x0"] });
+  assert.equal(closed.body.error.code, -32601);
+  assert.equal((await rpc([])).body.error.code, -32600);
+  assert.equal((await fetch(`${server.url}/rpc`)).status, 200);
+});
+
 e2e("step 5: past the liquidation level the liquidator acts on its own", async () => {
   await api("/admin/fx", { method: "POST", token: ADMIN_TOKEN, body: { currency: "TRY", unitsPerUsd: "70" } });
   const unhealthy = (await api<any[]>(`/positions/${alice.address}`)).body[0];

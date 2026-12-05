@@ -17,6 +17,7 @@ import type { PricePusher } from "../price/pusher.ts";
 import { priceOf, type PriceSource } from "../price/source.ts";
 import { marketView, positionView, yieldOf, type MarketView } from "../views.ts";
 import { explorerRouter } from "./explorer.ts";
+import { rpcRouter } from "./rpc.ts";
 
 export interface AppDeps {
   ctx: ChainContext;
@@ -63,8 +64,6 @@ export function createApp(deps: AppDeps): express.Express {
   app.disable("x-powered-by");
   // Amounts are bigint all the way and leave as decimal strings.
   app.set("json replacer", (_key: string, value: unknown) => (typeof value === "bigint" ? value.toString() : value));
-  app.use(express.json({ limit: "32kb" }));
-
   app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", config.corsOrigin);
     res.setHeader("Access-Control-Allow-Headers", "content-type, x-admin-token, authorization");
@@ -75,6 +74,12 @@ export function createApp(deps: AppDeps): express.Express {
     }
     next();
   });
+
+  // The chain's RPC for wallets and interfaces. It reads its own, larger bodies, so it
+  // is mounted ahead of the parser the API uses.
+  app.use("/rpc", rpcRouter(config));
+
+  app.use(express.json({ limit: "32kb" }));
 
   const now = async () => Number(await ctx.chainTime());
 
