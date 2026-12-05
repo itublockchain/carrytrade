@@ -348,11 +348,11 @@ contract IndexVault is IIndexVault, ERC4626, RegistryAuth, ReentrancyGuard {
         if (!rebalanceDue()) revert Errors.RebalanceNotDue();
 
         uint256 total = totalAssets();
-        (uint256[] memory shortfall, uint256 shortfallSum) = _sellSurplus(total, minOuts);
-        _buyShortfall(shortfall, shortfallSum, minOuts);
-
         lastRebalance = uint40(block.timestamp);
         emit Events.Rebalanced(total);
+
+        (uint256[] memory shortfall, uint256 shortfallSum) = _sellSurplus(total, minOuts);
+        _buyShortfall(shortfall, shortfallSum, minOuts);
     }
 
     /// @dev Step 1: sells everything that is above its target. Returns how far below

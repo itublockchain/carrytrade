@@ -337,6 +337,31 @@ contract GuaranteeVaultTest is BaseTest {
         assertEq(vault.insurance(address(wusdc)), repaid * 8 / 100 / 5);
     }
 
+    /// An empty fund covers nothing. The loss goes where it went in the demo: to the lenders.
+    function test_badDebt_emptyFund() public {
+        _crash();
+        uint256 repaid = 4_629_629_629_629_629_629_630;
+        uint256 badDebt = 10_000e18 - repaid;
+
+        vm.expectEmit(address(engine));
+        emit Events.BadDebt(liraUsdc, alice, badDebt);
+        vm.prank(liquidator);
+        engine.liquidate(liraUsdc, alice, 5000e18, "");
+        assertEq(engine.state(liraUsdc).totalSupplyAssets, 2_000_000e18 - badDebt);
+    }
+
+    /// A repayment so small that a fifth of its premium rounds to nothing.
+    function test_liquidationPremium_dustPaysNoShare() public {
+        _openAlice();
+        _setLiraPrice(0.01725e18);
+        _fundLiquidator(1e18);
+        vm.prank(liquidator);
+        (, uint256 repaid) = engine.liquidate(liraUsdc, alice, 50, "");
+        assertEq(repaid, 50);
+        assertEq(vault.insurance(address(wusdc)), 0);
+        assertEq(wusdc.balanceOf(liquidator), 1e18 - 50);
+    }
+
     /// A vault that fails cannot stop liquidations. Its failure means nothing was covered.
     function test_brokenVault_doesNotStopLiquidations() public {
         _crash();
@@ -445,6 +470,11 @@ contract GuaranteeVaultTest is BaseTest {
         vm.prank(issuer);
         vault.disputeClaim(0);
         assertEq(uint8(vault.claims(0).status), uint8(ClaimStatus.Disputed));
+
+        // one objection is enough
+        vm.prank(issuer);
+        vm.expectRevert(abi.encodeWithSelector(Errors.InvalidClaimStatus.selector, 0));
+        vault.disputeClaim(0);
 
         // nothing happens while the dispute is open, however long it takes
         skip(30 days);

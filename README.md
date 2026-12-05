@@ -19,12 +19,13 @@ Bu repo zincir tarafını, backend'i ve ikisinin ortak kitaplıklarını içerir
 
 | Parça | Durum |
 | --- | --- |
-| MarketEngine, RateModel, PriceModule, Registry, SwapPool, CarryRouter | Yazıldı, 221 test geçiyor |
+| MarketEngine, RateModel, PriceModule, Registry, SwapPool, CarryRouter | Yazıldı, demo sürümü |
+| GuaranteeVault, IndexVault, Gateway | Yazıldı, demoda dağıtılmıyor. Ayrıntı aşağıda |
+| Sözleşme testleri | 303 test geçiyor, kaynak sözleşmelerde satır kapsamı %100 |
 | packages/math | Yazıldı, senaryo tablosu Solidity ile aynı dosyadan sınanıyor |
 | packages/abi | Yazıldı, yerel zincir adresleri dahil |
 | Sunucu | Yazıldı, demo senaryosu yerel zincirde uçtan uca geçiyor |
 | Fuji'de L1, USDC gas tokenı, ICTT, aktarıcı | Yapılmadı, adımlar `chain/README.md` içinde |
-| Gateway, GuaranteeVault, IndexVault | Sonraki sürüm, yazılmadı |
 | Canlı fiyat sağlayıcı | Bağlı değil, sunucuda yalnızca aktarım yolu var |
 
 ## Kurulum
@@ -61,7 +62,9 @@ pnpm --filter @carrywall/server test
 
 Uçtan uca test `anvil` ve `forge` bulamazsa atlanır.
 
-Kapsam raporu: `cd contracts && forge coverage --no-match-coverage "(test|script|mocks)"`. Kaynak sözleşmelerde satır kapsamı %100.
+Kapsam raporu: `cd contracts && forge coverage --no-match-coverage "(test|script|mocks|vendor)"`. Kaynak sözleşmelerde satır kapsamı %100.
+
+Statik analiz: `cd contracts && slither .` (ayarlar `slither.config.json` içinde). Sonuçların değerlendirmesi "Bilinen sınırlar" başlığında.
 
 ## Yerelde çalıştırma
 
@@ -117,6 +120,40 @@ Yerel zincirde adresler her dağıtımda aynıdır ve `packages/abi/addresses/31
 Roller: `OWNER` (rol atar, duraklatmayı kaldırır), `CURATOR` (piyasa, havuz, parametre), `GUARDIAN` (yalnızca duraklatır), `MINTER` (`Registry.consume` ve `release`). Duraklatma yalnızca yeni borcu kapatır. `repay`, `supplyCollateral`, `withdraw` ve `liquidate` hiçbir rol tarafından kapatılamaz.
 
 Fuji dağıtımı için `chain/README.md`.
+
+## Sonraki sürüm sözleşmeleri
+
+Üçü de demo sözleşmelerinin yanına eklenir, hiçbirinin yerine geçmez. `script/DeployNext.s.sol` ile dağıtılır.
+
+| Sözleşme | Görevi |
+| --- | --- |
+| `GuaranteeVault` | İhraççı teminatları ve sigorta fonu. Kötü borcu borç verenlerden önce karşılar |
+| `IndexVault` | Carry endeksi. Faiz tokenı sepetini tek pay tokenında tutan ERC-4626 kasa |
+| `Gateway` | Dışarıdan gelen tokenların geçtiği kapı. Basım limitini ve günlük giriş hızını uygular |
+
+**GuaranteeVault.** `MarketEngine.setGuaranteeVault` ile bağlanır. Bağlanmazsa motor demodaki gibi davranır. Bağlanınca:
+
+- Biriken faizdeki protokol payının beşte biri kasaya arz payı olarak yazılır. `harvest` bunu sigorta bakiyesine çevirir, herkes çağırabilir.
+- Her likidasyonda primin beşte biri sigorta fonuna gider. Likidatör bunu geri ödemenin üstüne borç birimi olarak öder. %8 primde likidatöre %6,4 kalır.
+- Teminat bittiği halde borç kaldıysa önce sigorta fonu öder, yalnızca karşılanamayan kısım borç verenlere yansır.
+- Kasa hata verirse likidasyon durmaz, hiçbir şey karşılanmamış sayılır.
+
+Teminat 30 gün bekledikten sonra çekilir. Teminata karşı talep 7 günlük itiraz süresinden sonra herkes tarafından uygulanabilir, kesilen tutar sigorta fonuna geçer.
+
+**IndexVault.** Varlığı WUSDC. `deposit` parayı ağırlıklara göre SwapPool'da faiz tokenlarına çevirir ve takas ücretinden sonra eklenen değer kadar pay basar, giriş maliyetini giren öder. `redeem` her tokenın aynı dilimini satar, `redeemInKind` tokenların kendisini verir. `mint` ve `withdraw` kapalıdır (`maxMint` ve `maxWithdraw` 0 döner). Yıllık %0,5 yönetim ücreti pay basılarak alınır. Ağırlık değişikliği 48 saat bekler, yeniden dengeleme ayda bir ya da bir ağırlık 5 puan sapınca yapılabilir, tek para birimi %40'ı geçemez.
+
+**Gateway.** ICTT uzak sözleşmesi tokenı kullanıcıya değil kapıya teslim eder. Kapı `Registry.consume` dener. Tutarsa token sahibine gider, tutmazsa karantinada bekler. Bekleyen transfer limit açılınca `claim` ile alınır ya da sahibi `bridgeBack` ile geri yollar.
+
+Bu üç sözleşmede dokümanlara eklenen kararlar:
+
+1. **Primin payı borç biriminde alınır.** Teknik tasarımdaki örnekte pay teminat tokenından ayrılıyor gibi anlatılıyor. Sigorta bakiyesi mimari dokümanda borç birimi başına tutulduğu ve kötü borç borç biriminde ödendiği için pay likidatörden borç birimi olarak alınır. Likidatörün net primi aynı.
+2. **Kesinti sigorta fonuna gider.** Teminat WUSDC'dir, kesilen tutar WUSDC sigorta bakiyesine yazılır. Yen piyasasındaki açığı karşılamak için elle çevrilmesi gerekir.
+3. **Otomatik kesinti yok.** Karşılıksız basımın zincirde kendiliğinden doğrulanması bir rezerv kanıtı beslemesi ister, o tanımlı değil. Talebi yönetim ya da `AUDITOR` rolü açar.
+4. **Basımda teminat denetimi bağlı değil.** `GuaranteeVault.isBonded` görünümü var, `Registry.consume` ona bakmıyor.
+5. **Endekste bileşen çıkarılmaz.** Ağırlığı sıfıra çekilir, sonraki dengeleme satar. Dengeleme tek seferde yapılır, parçalara bölünmez: havuz fiyatı oracle'dan aldığı için işlem büyüklüğü fiyatı oynatmaz.
+6. **Endeksin ilk yatırımı ekipten gelmeli ve içeride kalmalı.** Boş bir kasaya yapılan ilk yatırım, önceden kasaya token gönderen birine karşı korumasızdır. `depositWithUpdate` içindeki `minShares` kullanıcıyı korur.
+7. **Kapı yalnızca kendisine adreslenen transferi sınırlar.** Standart ICTT uzak sözleşmesi bir adrese düz gönderimi de kabul eder ve o yol kapıdan geçmez. Kapatmak için uzak sözleşmenin yalnızca kapıya teslim edecek şekilde özelleştirilmesi gerekir. Bu sözleşmenin tek başına uygulayamayacağı bir kural.
+8. **ICTT arayüzü repoda elle yazıldı.** `src/interfaces/IICTT.sol` içindeki iki arayüz ICTT reposundakilerin karşılığıdır, dağıtılan sürümle karşılaştırılmalı (doğrulanmadı).
 
 ## Arayüz için notlar
 
@@ -186,9 +223,9 @@ Varsayım olan sayılar: yen faiz eğrisi (taban %0,5, hedefte %4,5), yen piyasa
 ## Bilinen sınırlar
 
 - **Gecikme arbitrajı.** SwapPool fiyatı oracle'dan alır ve fiyat çekme modeliyle gelir. İki imzalı fiyat arasındaki fark takas ücretinden büyükse, eski fiyatla alıp yeni fiyatla satan kazanır ve bedelini havuza likidite koyan öder. Demoda likidite ekibindir ve para oyun parasıdır. Gerçek sürümden önce ele alınması gerekir.
-- **Likidasyon primi.** Tamamı likidatöre gider. Beşte birinin sigorta fonuna ayrılması GuaranteeVault ile gelir.
+- **Likidasyon primi.** GuaranteeVault bağlı değilken tamamı likidatöre gider.
 - **Kötü borç.** Yalnızca o piyasanın borç verenlerine yansır. Bir piyasanın arzının tamamına yakını silinirse pay oranı bozulur ve piyasa yeni arza kapanabilir.
 - **Toz pozisyon.** Tek likidasyonda borcun en fazla yarısı kapanır, çok küçük bir borcun yarısı sıfıra yuvarlanır.
 - **Canlı mod.** Fiyat sağlayıcı bağlı değil. `MODE=live` yolu yalnızca biçim olarak hazır.
-- **Statik analiz.** `forge lint` çalıştırıldı. Slither çalıştırılmadı, denetim yapılmadı.
+- **Statik analiz.** Slither 0.11.6 çalıştırıldı. Yüksek önemde tek bulgu `IndexVault` içindeki pay hesabı: değer takaslardan önce ve sonra okunuyor. Fonksiyon yeniden giriş kilidinin arkasında ve çağrılan sözleşmeler sabit, bu yüzden bilinçli bırakıldı. Orta ve düşük bulgular zaman damgası ve sıfır eşitliği denetimleri, kilitli fonksiyonlarda güvenilen sözleşme çağrıları ve kısmen kullanılan dönüş değerleri. Bağımsız denetim yapılmadı.
 - **Lisans.** Seçilmedi. Kaynak dosyalarda `UNLICENSED` yazıyor.

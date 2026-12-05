@@ -78,6 +78,17 @@ Lira tokenının günlük giriş limiti 4 milyon token (100 bin dolar). Tohumlam
 
 Sunucu başlarken `PRICE_SIGNER_KEY` adresinin PriceModule'de tanımlı olduğunu denetler. Tanımlı değilse açılmaz ve ne yapılacağını söyler.
 
+### Sonraki sürüm sözleşmeleri
+
+Yetki devrinden önce, dağıtım cüzdanı hâlâ `OWNER` iken çalıştırılır.
+
+```sh
+CONNECT_GUARANTEE_VAULT=true \
+  forge script script/DeployNext.s.sol --rpc-url $RPC_URL --broadcast --private-key $DEPLOYER_KEY
+```
+
+GuaranteeVault ve Gateway dağıtılır, Gateway'e `MINTER` rolü verilir. `INDEX_TOKENS` ve `INDEX_WEIGHTS` verilirse IndexVault da dağıtılır, en az üç para birimi ister. Değişkenler betiğin başında. Gateway'in yolları her köprülenen token için `Gateway.setRoute` ile ayrıca tanımlanır.
+
 ### 9. Yetki devri
 
 ```sh

@@ -335,14 +335,18 @@ contract MarketEngine is IMarketEngine, RegistryAuth, ReentrancyGuard {
         uint256 badDebt = MathLib.min(
             uint256(p.borrowShares).toAssetsUp(s.totalBorrowAssets, s.totalBorrowShares), s.totalBorrowAssets
         );
-        uint256 covered = vault == address(0) ? 0 : _cover(id, debt, badDebt, vault);
-
+        // The whole loss is written off first. What the fund pays is added back after
+        // its call returns, so the books are on the safe side while the vault runs.
         s.totalBorrowAssets -= uint128(badDebt);
-        s.totalSupplyAssets -= uint128(badDebt - covered);
+        s.totalSupplyAssets -= uint128(badDebt);
         s.totalBorrowShares -= p.borrowShares;
         p.borrowShares = 0;
 
-        if (covered != 0) emit Events.BadDebtCovered(id, borrower, covered);
+        uint256 covered = vault == address(0) ? 0 : _cover(id, debt, badDebt, vault);
+        if (covered != 0) {
+            s.totalSupplyAssets += uint128(covered);
+            emit Events.BadDebtCovered(id, borrower, covered);
+        }
         if (covered != badDebt) emit Events.BadDebt(id, borrower, badDebt - covered);
     }
 

@@ -317,6 +317,26 @@ contract IndexVaultTest is BaseTest {
         _assertPreview(shares, preview);
     }
 
+    /// A deposit too small to be worth one share is refused, not swallowed.
+    function test_deposit_dustThatBuysNoShare() public {
+        _deposit(alice, 10_000e18);
+        nav = 1.5e18; // the basket gained, a share is worth more than a dollar now
+        _pushPrices();
+        _mintWusdc(bob, 1);
+        vm.startPrank(bob);
+        wusdc.approve(address(vault), type(uint256).max);
+        vm.expectRevert(Errors.ZeroAmount.selector);
+        vault.deposit(1, bob);
+        vm.stopPrank();
+    }
+
+    function test_views_onAnEmptyVault() public view {
+        assertEq(vault.previewRedeem(1e18), 0);
+        assertEq(vault.convertToShares(1e18), 1e18);
+        assertEq(vault.convertToAssets(1e18), 1e18);
+        assertFalse(vault.rebalanceDue());
+    }
+
     // =========================================================================
     // share price
     // =========================================================================
@@ -437,6 +457,16 @@ contract IndexVaultTest is BaseTest {
         assertEq(vault.balanceOf(alice), shares - shares / 4);
     }
 
+    /// WUSDC that sits in the vault unspent is part of every share too.
+    function test_redeemInKind_includesIdleWusdc() public {
+        uint256 shares = _deposit(alice, 10_000e18);
+        _mintWusdc(address(vault), 100e18);
+        vm.prank(alice);
+        vault.redeemInKind(shares, alice, alice);
+        assertEq(wusdc.balanceOf(alice), 100e18);
+        assertEq(vault.totalSupply(), 0);
+    }
+
     /// Exact-output entry and exit are switched off, the way ERC-4626 says to do it.
     function test_mintAndWithdraw_areOff() public {
         _deposit(alice, 10_000e18);
@@ -529,6 +559,29 @@ contract IndexVaultTest is BaseTest {
         vault.rebalance(new uint256[](3));
         assertEq(vault.lastRebalance(), block.timestamp);
         assertFalse(vault.rebalanceDue());
+    }
+
+    /// A basket that is already on target: the monthly rebalance finds nothing worth a
+    /// swap, also when a stray wei of WUSDC or of a token is lying around.
+    function test_rebalance_nothingToDo() public {
+        // a token worth more than a dollar, so one wei of value is less than one wei of it.
+        // The fund value gets there in steps the jump limit accepts.
+        while (navReal < 10e18) {
+            navReal = navReal * 14 / 10 > 10e18 ? 10e18 : navReal * 14 / 10;
+            _pushPrices();
+        }
+        _deposit(alice, 10_000e18);
+        _mintWusdc(address(vault), 1);
+        vm.prank(admin);
+        real.mint(address(vault), 3);
+        skip(30 days);
+        _pushPrices();
+
+        uint256 liraBefore = lira.balanceOf(address(vault));
+        vm.prank(admin);
+        vault.rebalance(new uint256[](3));
+        assertEq(lira.balanceOf(address(vault)), liraBefore);
+        assertEq(vault.lastRebalance(), block.timestamp);
     }
 
     /// The lira rallies 30%: its weight goes from 40% to 46.4%, more than five points off.
@@ -687,6 +740,13 @@ contract IndexVaultTest is BaseTest {
 
         assertEq(vault.components().length, 4);
         assertEq(vault.components()[3].targetBps, 0);
+
+        // a component without a weight is simply not bought, and there is none of it to sell
+        _pushPrices();
+        uint256 early = _deposit(bob, 1000e18);
+        assertEq(rand.balanceOf(address(vault)), 0);
+        vm.prank(bob);
+        vault.redeem(early, bob, bob);
 
         uint16[] memory w = new uint16[](4);
         (w[0], w[1], w[2], w[3]) = (3000, 3000, 2000, 2000);

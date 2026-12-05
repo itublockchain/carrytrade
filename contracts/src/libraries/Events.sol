@@ -77,6 +77,14 @@ library Events {
     event ClaimResolved(uint256 indexed id, bool upheld);
     event ClaimExecuted(uint256 indexed id, address indexed issuer, uint256 cut);
 
+    // ---- Gateway
+    event RouteSet(address indexed token, address tokenRemote, bytes32 homeChainId, address tokenHome, bool active);
+    event Admitted(address indexed token, address indexed owner, uint256 amount);
+    event Quarantined(uint256 indexed pendingId, address indexed token, address indexed owner, uint256 amount);
+    event BridgedBack(uint256 indexed pendingId, address indexed token, address indexed owner, uint256 amount);
+    event Exited(address indexed token, address indexed from, address recipient, uint256 amount);
+    event Reconciled(address indexed token, uint256 released);
+
     // ---- IndexVault
     event ComponentAdded(address indexed token, bytes32 poolId);
     event WeightsProposed(uint16[] targetBps, uint40 effectiveAt);
