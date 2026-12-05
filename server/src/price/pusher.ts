@@ -7,15 +7,23 @@ import { logger, type Logger } from "../log.ts";
 import { Loop } from "../loop.ts";
 import type { PriceSource } from "./source.ts";
 
+/** Enough for a payload of a dozen feeds. What is not used is not paid for. */
+const PUSH_GAS = 800_000n;
+
 /**
  * Writes the current prices to PriceModule with a transaction of the server wallet.
  *
- * The protocol does not need this: every transaction that needs a price brings its own
- * payload. The pushes exist for the reads. healthFactor and previewOpen answer from the
- * stored price, and an FX observation is only good for ten minutes, so without a push
- * now and then the interface would be looking at stale numbers. The demo panel also
- * pushes right after it moves a rate, which is what makes the health factor on screen
- * fall while the slider moves.
+ * The pushes do two jobs.
+ *
+ * They keep the reads fresh. healthFactor and previewOpen answer from the stored price,
+ * and an FX observation is only good for ten minutes. The demo panel also pushes right
+ * after it moves a rate, which is what makes the health factor on screen fall while the
+ * slider moves.
+ *
+ * And they keep the chain's clock moving. An L1 only produces a block when there is a
+ * transaction, and simulated calls run at the time of the latest block. Every packet
+ * handed to a user is stamped no later than that block, so without a regular push the
+ * packets would grow old. On such a chain the pusher is not optional.
  */
 export class PricePusher {
   private readonly log: Logger;
@@ -50,13 +58,16 @@ export class PricePusher {
     const tokens = [...this.ctx.tokens.values()].map((t) => t.address);
 
     return this.ctx.serialize(async () => {
-      const packet = await this.source.packet(tokens);
+      const packet = await this.source.packet(tokens, { ahead: true });
       if (packet.payload === "0x") return null;
+      // A fixed gas limit means no simulation. The packet is stamped with the wall
+      // clock, which a simulation at the time of the latest block would refuse.
       const hash = await wallet.writeContract({
         address: this.ctx.deployment.priceModule,
         abi: priceModuleAbi,
         functionName: "update",
         args: [packet.payload],
+        gas: PUSH_GAS,
       });
       const receipt = await this.ctx.publicClient.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") throw new Error(`price push ${hash} reverted`);

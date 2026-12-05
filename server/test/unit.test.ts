@@ -70,6 +70,7 @@ test("config: defaults and what each mode needs", () => {
   assert.equal(config.liquidatorKey, null);
   assert.equal(config.adminToken, null);
   assert.equal(config.pricePushIntervalMs, 60_000);
+  assert.equal(config.chainTimeTtlMs, 2_000);
 
   assert.throws(() => loadConfig({ ...ENV, RPC_URL: "" }), /RPC_URL/);
   assert.throws(() => loadConfig({ RPC_URL: ENV.RPC_URL, PRICE_SIGNER_KEY: ENV.PRICE_SIGNER_KEY }), /CHAIN_ID/);

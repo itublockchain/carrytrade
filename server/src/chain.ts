@@ -56,7 +56,12 @@ export interface ChainContext {
   tokens: Map<string, TokenInfo>;
   token(address: string): TokenInfo;
   curve(rateModel: Address): Promise<Curve>;
-  /** Timestamp of the latest block. */
+  /**
+   * Number and timestamp of the latest block. A copy younger than `maxAgeMs` is reused,
+   * so many readers cost one request. The indexer asks with 0 and keeps the copy warm.
+   */
+  latestBlock(maxAgeMs?: number): Promise<{ number: bigint; timestamp: bigint }>;
+  /** Timestamp of the latest block, at most `chainTimeTtlMs` old. */
   chainTime(): Promise<bigint>;
   /** Runs transactions of the server wallet one after the other, so nonces never collide. */
   serialize<T>(task: () => Promise<T>): Promise<T>;
@@ -69,7 +74,10 @@ export async function connect(config: Config): Promise<ChainContext> {
   const chain = defineChain(
     carrywallChain({ id: config.chainId, rpcUrl: config.rpcUrl, multicall3: deployment.multicall3 }),
   );
-  const transport = http(config.rpcUrl);
+  // Hosted testnet RPCs answer bursts of parallel requests with 429. Calls made in the
+  // same tick travel as one JSON-RPC batch, and a refused request is retried with a
+  // growing pause.
+  const transport = http(config.rpcUrl, { batch: { wait: 20, batchSize: 50 }, retryCount: 8, retryDelay: 400 });
   const publicClient = createPublicClient({ chain, transport });
 
   const remoteId = await publicClient.getChainId();
@@ -107,7 +115,24 @@ export async function connect(config: Config): Promise<ChainContext> {
   }
 
   const curves = new Map<string, Curve>();
+  let latest: { at: number; number: bigint; timestamp: bigint } | null = null;
+  let latestRequest: Promise<{ number: bigint; timestamp: bigint }> | null = null;
   let queue: Promise<unknown> = Promise.resolve();
+
+  async function latestBlock(maxAgeMs: number = config.chainTimeTtlMs): Promise<{ number: bigint; timestamp: bigint }> {
+    if (latest && maxAgeMs > 0 && Date.now() - latest.at <= maxAgeMs) return latest;
+    // readers that arrive while a request is in flight share it
+    latestRequest ??= publicClient
+      .getBlock({ blockTag: "latest" })
+      .then((block) => {
+        latest = { at: Date.now(), number: block.number, timestamp: block.timestamp };
+        return latest;
+      })
+      .finally(() => {
+        latestRequest = null;
+      });
+    return latestRequest;
+  }
 
   return {
     chain,
@@ -128,11 +153,9 @@ export async function connect(config: Config): Promise<ChainContext> {
       curves.set(rateModel.toLowerCase(), value);
       return value;
     },
+    latestBlock,
     async chainTime() {
-      // Not cached: interest is computed up to this second, and a stale second shows
-      // up as a health factor that differs from the contract's own view.
-      const block = await publicClient.getBlock({ blockTag: "latest" });
-      return block.timestamp;
+      return (await latestBlock()).timestamp;
     },
     serialize(task) {
       const next = queue.then(task, task);

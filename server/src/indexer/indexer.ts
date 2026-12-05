@@ -49,7 +49,10 @@ function plain(value: unknown): unknown {
 export class Indexer {
   private readonly log: Logger;
   private readonly addresses: Address[];
-  private running = false;
+  /** The pass that is running, or the last one that ran. */
+  private active: Promise<void> = Promise.resolve();
+  /** A pass that is waiting for the active one to finish. */
+  private queued: Promise<void> | null = null;
   private readonly loop: Loop;
   private feeRecipient: Address | null = null;
   /** Head of the chain at the last pass. */
@@ -83,21 +86,32 @@ export class Indexer {
     return BigInt(this.store.nextBlock() ?? this.ctx.deployment.startBlock);
   }
 
-  /** Processes everything up to the current head. Safe to call while a pass is running. */
-  async sync(): Promise<void> {
-    if (this.running) return;
-    this.running = true;
-    try {
-      // viem remembers the block number for a few seconds unless told otherwise
-      this.head = await this.ctx.publicClient.getBlockNumber({ cacheTime: 0 });
-      let from = this.nextBlock();
-      while (from <= this.head) {
-        const to = from + RANGE - 1n < this.head ? from + RANGE - 1n : this.head;
-        await this.range(from, to);
-        from = to + 1n;
-      }
-    } finally {
-      this.running = false;
+  /**
+   * Processes everything up to the head of the chain. When this returns, every block
+   * that existed at the time of the call is in the database: a call that arrives while
+   * a pass is running waits for a pass of its own, and calls that arrive together share one.
+   */
+  sync(): Promise<void> {
+    if (this.queued) return this.queued;
+    const run = async () => {
+      this.queued = null;
+      await this.pass();
+    };
+    const next = this.active.then(run, run);
+    this.queued = next;
+    this.active = next.catch(() => undefined);
+    return next;
+  }
+
+  private async pass(): Promise<void> {
+    // One request per idle pass. It also refreshes the copy of the latest block that the
+    // API and the liquidator read the chain's time from.
+    this.head = (await this.ctx.latestBlock(0)).number;
+    let from = this.nextBlock();
+    while (from <= this.head) {
+      const to = from + RANGE - 1n < this.head ? from + RANGE - 1n : this.head;
+      await this.range(from, to);
+      from = to + 1n;
     }
   }
 

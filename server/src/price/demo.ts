@@ -10,10 +10,11 @@ import type { Config } from "../config.ts";
 import type { Store } from "../db.ts";
 import { BadRequest } from "../errors.ts";
 import { signPayload, updateDigest, type Update } from "./payload.ts";
-import { feedsOf, type FeedValue, type PricePacket, type PriceSource } from "./source.ts";
+import { feedsOf, type FeedValue, type PacketOptions, type PricePacket, type PriceSource } from "./source.ts";
 
 const MINUTES_PER_YEAR = 525_600n;
 const STATE_KEY = "demo-prices";
+const CLOCK_KEY = "demo-clock";
 
 interface NavState {
   value: bigint;
@@ -41,7 +42,9 @@ export class DemoPriceSource implements PriceSource {
   private readonly maxJump = new Map<Hex, bigint>();
   /** Highest timestamp signed so far. */
   private lastIssued = 0;
-  /** A value changed after `lastIssued` was signed. */
+  /** First timestamp that carried the current values. */
+  private changedAt = 0;
+  /** A value changed and no packet has carried it yet. */
   private dirty = true;
 
   private readonly ctx: ChainContext;
@@ -87,6 +90,23 @@ export class DemoPriceSource implements PriceSource {
     }
 
     const feedIds = [...this.fx.keys(), ...this.nav.keys()];
+
+    // A restart must not hand out a timestamp it has used before: the chain would keep
+    // the old value and this server would quote the new one. Start after everything
+    // that was signed before the restart and everything the chain has accepted.
+    this.lastIssued = Number(this.store.get(CLOCK_KEY) ?? 0);
+    const accepted = await Promise.all(
+      feedIds.map((feedId) =>
+        this.ctx.publicClient.readContract({
+          address: this.ctx.deployment.priceModule,
+          abi: priceModuleAbi,
+          functionName: "latest",
+          args: [feedId],
+        }),
+      ),
+    );
+    for (const observation of accepted) this.lastIssued = Math.max(this.lastIssued, observation.timestamp);
+
     const limits = await Promise.all(
       feedIds.map((feedId) =>
         this.ctx.publicClient.readContract({
@@ -133,10 +153,10 @@ export class DemoPriceSource implements PriceSource {
 
   // ---- PriceSource
 
-  async packet(tokens: Address[]): Promise<PricePacket> {
+  async packet(tokens: Address[], options: PacketOptions = {}): Promise<PricePacket> {
     this.advance();
     const feedIds = feedsOf(tokens.map((t) => this.ctx.token(t)));
-    const timestamp = await this.timestamp();
+    const timestamp = await this.timestamp(options.ahead === true);
     const updates: Update[] = feedIds.map((feedId) => {
       const value = this.feed(feedId)!;
       return { feedId, value: value.value, timestamp, source: value.source };
@@ -234,32 +254,42 @@ export class DemoPriceSource implements PriceSource {
   /**
    * Timestamp for the next packet.
    *
-   * Baseline: wall clock minus a small margin, but never behind the chain. On a live
-   * network the next block is stamped with about the wall clock, so the price is
-   * neither in its future nor stale. On a local chain whose time was moved forward the
-   * block time wins.
+   * Two things pull in opposite directions.
    *
-   * PriceModule keeps an observation only if it is strictly newer than the stored one,
-   * and timestamps are whole seconds. So a changed value must get a later second than
-   * anything signed before, or the chain would silently keep the old value. If that
-   * second has not started yet, wait for it: at most two changes fit into one second.
+   * A wallet, and eth_call in general, runs a transaction at the time of the latest
+   * block. An L1 like ours only makes a block when there is a transaction, so that time
+   * can be well behind the wall clock, and a packet stamped with the wall clock is
+   * refused there as coming from the future. Packets handed to others are therefore
+   * never stamped ahead of the latest block.
+   *
+   * The server's own pushes are sent without simulation and land in a new block, so
+   * they may use the wall clock (`ahead`). They are also what keeps the latest block,
+   * and with it every other packet, recent.
+   *
+   * PriceModule keeps an observation only if it is strictly newer than the stored one.
+   * So a changed value always gets a later second than anything signed before, and
+   * unchanged values are never stamped earlier than the packet that introduced them.
    */
-  private async timestamp(): Promise<number> {
-    for (;;) {
-      const wall = Math.floor(Date.now() / 1000);
-      const chain = Number(await this.ctx.chainTime());
-      let stamp = Math.max(wall - this.config.timestampSkewSeconds, chain, this.lastIssued);
-      if (this.dirty && stamp <= this.lastIssued) stamp = this.lastIssued + 1;
+  private async timestamp(ahead: boolean): Promise<number> {
+    const wall = Math.floor(Date.now() / 1000) - this.config.timestampSkewSeconds;
+    let stamp = ahead ? wall : Math.min(wall, Number(await this.ctx.chainTime()));
 
-      const latestSafe = Math.max(wall - 1, chain);
-      if (stamp > latestSafe && stamp > this.lastIssued && this.lastIssued !== 0) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        continue;
-      }
-      this.lastIssued = stamp;
+    const earliest = this.dirty ? this.lastIssued + 1 : this.changedAt;
+    if (stamp < earliest) stamp = earliest;
+    if (this.dirty) {
+      this.changedAt = stamp;
       this.dirty = false;
-      return stamp;
     }
+    if (stamp > this.lastIssued) {
+      this.lastIssued = stamp;
+      this.store.set(CLOCK_KEY, String(stamp));
+    }
+
+    // Several changes inside one second can push the stamp past the clock. Let it catch up.
+    while (stamp > Math.floor(Date.now() / 1000)) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    return stamp;
   }
 
   private save(): void {

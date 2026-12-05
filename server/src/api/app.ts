@@ -132,17 +132,32 @@ export function createApp(deps: AppDeps): express.Express {
 
   // ---- tokens and markets
 
+  // Registry cards change when somebody mints or the curator moves a cap. A few seconds
+  // of reuse keeps a busy interface from turning into a stream of requests to the chain.
+  let assetsCache: { at: number; value: Promise<ReadonlyArray<Awaited<ReturnType<typeof readAsset>>>> } | null = null;
+  function readAsset(token: Address) {
+    return ctx.publicClient.readContract({
+      address: ctx.deployment.registry,
+      abi: registryAbi,
+      functionName: "assets",
+      args: [token],
+    });
+  }
+  function assets() {
+    if (!assetsCache || Date.now() - assetsCache.at > Math.max(config.chainTimeTtlMs, 0) * 3) {
+      assetsCache = { at: Date.now(), value: Promise.all([...ctx.tokens.values()].map((t) => readAsset(t.address))) };
+      assetsCache.value.catch(() => (assetsCache = null));
+    }
+    return assetsCache.value;
+  }
+
   /** Identity card of every token with its price, its yield and its remaining mint limit. */
   app.get("/tokens", async (_req, res) => {
     const at = await now();
+    const cards_ = await assets();
     const cards = await Promise.all(
-      [...ctx.tokens.values()].map(async (t) => {
-        const asset = await ctx.publicClient.readContract({
-          address: ctx.deployment.registry,
-          abi: registryAbi,
-          functionName: "assets",
-          args: [t.address],
-        });
+      [...ctx.tokens.values()].map(async (t, i) => {
+        const asset = cards_[i]!;
         return {
           ...tokenJson(t),
           issuer: asset.issuer,

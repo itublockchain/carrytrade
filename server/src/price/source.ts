@@ -30,9 +30,17 @@ export interface PricePacket {
  * Where signed prices come from. The interface and the liquidator call the same
  * methods in demo and in live mode and get a packet of the same shape.
  */
+export interface PacketOptions {
+  /**
+   * Stamp the packet with the wall clock instead of holding it at the latest block.
+   * Only for transactions that are sent without simulating them first.
+   */
+  ahead?: boolean;
+}
+
 export interface PriceSource {
   /** Signed payload covering the feeds of these tokens. */
-  packet(tokens: Address[]): Promise<PricePacket>;
+  packet(tokens: Address[], options?: PacketOptions): Promise<PricePacket>;
   /** Latest value of a feed, unsigned. Null if the source has never seen it. */
   feed(feedId: Hex): FeedValue | null;
   /** Annual yield of a rate token, 1e18 scaled. Null if the source cannot tell. */

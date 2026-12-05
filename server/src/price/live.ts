@@ -5,7 +5,7 @@ import type { Config } from "../config.ts";
 import type { Store } from "../db.ts";
 import { Unavailable } from "../errors.ts";
 import type { Update } from "./payload.ts";
-import { feedsOf, type FeedValue, type PricePacket, type PriceSource } from "./source.ts";
+import { feedsOf, type FeedValue, type PacketOptions, type PricePacket, type PriceSource } from "./source.ts";
 
 interface UpstreamPacket {
   payload: Hex;
@@ -34,7 +34,8 @@ export class LivePriceSource implements PriceSource {
     this.store = store;
   }
 
-  async packet(tokens: Address[]): Promise<PricePacket> {
+  /** The provider stamps its own packets, so the options do not apply. */
+  async packet(tokens: Address[], _options?: PacketOptions): Promise<PricePacket> {
     const feedIds = feedsOf(tokens.map((t) => this.ctx.token(t)));
     if (feedIds.length === 0) return { payload: "0x", timestamp: Math.floor(Date.now() / 1000), updates: [] };
 

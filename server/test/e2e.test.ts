@@ -57,6 +57,7 @@ function config(): Config {
     demoConfigPath: fileURLToPath(new URL("../demo.json", import.meta.url)),
     timestampSkewSeconds: 2,
     liquidatorGasReserve: 5n,
+    chainTimeTtlMs: 0,
   };
 }
 
