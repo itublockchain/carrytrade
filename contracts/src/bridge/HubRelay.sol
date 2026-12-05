@@ -34,8 +34,9 @@ import {Errors} from "../libraries/Errors.sol";
 contract HubRelay is IAny2EVMMessageReceiver, ITeleporterReceiver, IERC165, Ownable {
     /// @notice Gas the L1 portal gets to mint.
     uint256 public constant L1_GAS_LIMIT = 400_000;
-    /// @notice Gas the source portal gets to unlock.
-    uint256 public constant SOURCE_GAS_LIMIT = 200_000;
+    /// @notice Gas the source portal gets to unlock. The unlock measures about 106,000
+    /// against the real chain.
+    uint256 public constant SOURCE_GAS_LIMIT = 300_000;
 
     IRouterClient public immutable router;
     /// @notice CCIP selector of the chain the yield lives on.

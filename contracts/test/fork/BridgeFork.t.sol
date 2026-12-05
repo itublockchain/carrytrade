@@ -125,6 +125,7 @@ contract BridgeForkTest is Test {
         assertEq(alice.balance, balance - fee, "only the router's fee was spent");
 
         // the way back, as the router delivers it
+        uint256 gasBefore = gasleft();
         vm.prank(ROUTER_SEPOLIA);
         portal.ccipReceive(
             Any2EVMMessage({
@@ -135,6 +136,9 @@ contract BridgeForkTest is Test {
                 destTokenAmounts: new EVMTokenAmount[](0)
             })
         );
+        uint256 unlockGas = gasBefore - gasleft();
+        emit log_named_uint("gas of the unlock, limit 300000", unlockGas);
+        assertLt(unlockGas * 2, 300_000, "the unlock needs more than half of the gas the hub asks CCIP for");
         assertEq(wrapper.balanceOf(alice), amount);
         assertEq(portal.locked(), 0);
     }
@@ -156,6 +160,7 @@ contract BridgeForkTest is Test {
         hub.setPeers(sourcePortal, l1Portal);
 
         // a lock arrives over CCIP and leaves through the messenger
+        uint256 gasBefore = gasleft();
         vm.prank(ROUTER_FUJI);
         hub.ccipReceive(
             Any2EVMMessage({
@@ -166,6 +171,10 @@ contract BridgeForkTest is Test {
                 destTokenAmounts: new EVMTokenAmount[](0)
             })
         );
+        // the real precompile charges about 50,000 gas on top of what is measured here
+        uint256 forwardGas = gasBefore - gasleft() + 50_000;
+        emit log_named_uint("gas of passing a lock on, limit 400000", forwardGas);
+        assertLt(forwardGas * 3 / 2, 400_000, "passing a lock on needs too much of the gas the lock asks CCIP for");
         assertTrue(hub.processed(keccak256("lock")));
 
         // a return arrives through the messenger and leaves over CCIP, paid by the hub
@@ -178,8 +187,12 @@ contract BridgeForkTest is Test {
         hub.receiveTeleporterMessage(L1_CHAIN, l1Portal, abi.encode(alice, uint256(1000e18)));
 
         vm.deal(address(hub), 1 ether);
+        gasBefore = gasleft();
         vm.prank(MESSENGER);
         hub.receiveTeleporterMessage(L1_CHAIN, l1Portal, abi.encode(alice, uint256(1000e18)));
+        uint256 returnGas = gasBefore - gasleft();
+        emit log_named_uint("gas of passing a return on, limit 700000", returnGas);
+        assertLt(returnGas * 3 / 2, 700_000, "passing a return on needs too much of the gas the L1 asks for");
         assertEq(address(hub).balance, 1 ether - fee);
     }
 }

@@ -525,7 +525,7 @@ contract BridgeTest is BaseTest {
         assertEq(m.sender, address(hub));
         assertEq(m.receiver, address(source));
         assertEq(m.data, abi.encode(alice, uint256(5e18)));
-        assertEq(m.extraArgs, abi.encodeWithSelector(bytes4(0x97a657c9), uint256(200_000)));
+        assertEq(m.extraArgs, abi.encodeWithSelector(bytes4(0x97a657c9), uint256(300_000)));
     }
 
     function test_hub_emptyFeeBalanceFailsTheReturnUntilItIsToppedUp() public {
