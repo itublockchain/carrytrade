@@ -79,7 +79,9 @@ export class DemoPriceSource implements PriceSource {
         const fallback = defaults.fx[token.currency];
         const seed = seeds.fx[token.currency];
         const stored = saved[token.fxFeedId];
-        if (!stored && !fallback && seed === undefined) throw new Error(`demo.json has no FX rate for ${token.currency}`);
+        // A token can be listed before anything knows its price. It stays without one
+        // and the rest of the system goes on, instead of the server refusing to start.
+        if (!stored && !fallback && seed === undefined) continue;
         this.fx.set(token.fxFeedId, {
           currency: token.currency,
           value: stored ? BigInt(stored.value!) : (seed ?? parseWad(fallback!.usdPerUnit)),
@@ -90,7 +92,7 @@ export class DemoPriceSource implements PriceSource {
         const fallback = defaults.nav[token.symbol];
         const seed = seeds.nav[token.symbol];
         const stored = saved[token.navFeedId];
-        if (!stored && !fallback && !seed) throw new Error(`demo.json has no fund value for ${token.symbol}`);
+        if (!stored && !fallback && !seed) continue;
         this.nav.set(token.navFeedId, {
           token,
           value: stored ? BigInt(stored.value!) : (seed?.value ?? parseWad(fallback!.value)),
@@ -170,7 +172,8 @@ export class DemoPriceSource implements PriceSource {
     // a later second than the latest block, and a wallet's simulation would refuse it
     // as coming from the future until the next push.
     if (options.ahead === true) this.advance();
-    const feedIds = feedsOf(tokens.map((t) => this.ctx.token(t)));
+    // feeds nobody has given a value yet are left out, there is nothing to sign
+    const feedIds = feedsOf(tokens.map((t) => this.ctx.token(t))).filter((feedId) => this.feed(feedId) !== null);
     const timestamp = await this.timestamp(options.ahead === true);
     const updates: Update[] = feedIds.map((feedId) => {
       const value = this.feed(feedId)!;

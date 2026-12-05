@@ -1,0 +1,22 @@
+{
+  "symbol": "waEURS",
+  "name": "Aave Sepolia EURS",
+  "currency": "EUR",
+  "sourceChainId": "11155111",
+  "hubChainId": "43113",
+  "l1ChainId": "818718",
+  "sourceAsset": "0x6d906e526a4e2Ca02097BA9d0caA3c382F52278E",
+  "sourceAToken": "0xB20691021F9AcED8631eDaa3c0Cd2949EB45662D",
+  "sourcePool": "0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951",
+  "sourceRouter": "0x0BF3dE8c5D3e8A2B34D2BEeB17ABfCeBaf363A59",
+  "hubRouter": "0xF694E193200268f9a4868e4Aa017A0118C9a8177",
+  "sourceRpcUrl": "https://ethereum-sepolia-rpc.publicnode.com",
+  "hubRpcUrl": "https://api.avax-test.network/ext/bc/C/rpc",
+  "fxFeed": "0x1a81afB8146aeFfCFc5E50e8479e826E7D55b910",
+  "hubBlockchainId": "0x7fc93d85c6d62c5b2ac0b519c87010ea5294012d1e407030d6acd0021cac10d5",
+  "l1BlockchainId": "0x9479d5cf29cd8582aa13943d6efc5677fc94e7b9987f481dcf4c0ac9cb046a86",
+  "wrapper": "0x5Ff17e4dFa558cDD5C762dCFF83B691f6D7bd08F",
+  "wrapperTx": "0xf0c1dec5853f09106e0bf9366094fd2aeefd78982de56b0817a7bd5d5380a1a1",
+  "sourcePortal": "0x2165904d5EA328478aa833a0E0fD0646129D5d45",
+  "sourcePortalTx": "0x48bbf80ed662629dda9f511a2f43a80db1d2315cba6aadaa5d1b6c99ac39b811"
+}

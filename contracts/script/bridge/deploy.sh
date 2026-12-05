@@ -73,8 +73,14 @@ pause() { sleep "${STEP_PAUSE:-2}"; }
 deploy() {
   local key="$1" rpc="$2" contract="$3"; shift 3
   if [ -n "$(get "$key")" ]; then echo "  $key: $(get "$key") (already deployed)"; return; fi
-  local out
-  out=$(cd "$contracts" && forge create "$contract" --rpc-url "$rpc" --private-key "$DEPLOYER_KEY" --broadcast --json --constructor-args "$@")
+  local out attempt
+  # A public RPC behind a load balancer can answer with the nonce of a moment ago.
+  for attempt in 1 2 3 4; do
+    out=$(cd "$contracts" && forge create "$contract" --rpc-url "$rpc" --private-key "$DEPLOYER_KEY" --broadcast --json --constructor-args "$@" 2>&1) && break
+    echo "  $key: attempt $attempt failed: $(echo "$out" | tail -1 | cut -c1-120)" >&2
+    [ "$attempt" = 4 ] && exit 1
+    sleep 12
+  done
   local address tx
   address=$(echo "$out" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["deployedTo"])')
   tx=$(echo "$out" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["transactionHash"])')
@@ -87,8 +93,13 @@ deploy() {
 once() {
   local key="$1" rpc="$2"; shift 2
   if [ -n "$(get "$key")" ]; then echo "  $key: done"; return; fi
-  local out status tx
-  out=$(cast send --rpc-url "$rpc" --private-key "$DEPLOYER_KEY" --json "$@")
+  local out status tx attempt
+  for attempt in 1 2 3 4; do
+    out=$(cast send --rpc-url "$rpc" --private-key "$DEPLOYER_KEY" --json "$@" 2>&1) && break
+    echo "  $key: attempt $attempt failed: $(echo "$out" | tail -1 | cut -c1-120)" >&2
+    [ "$attempt" = 4 ] && exit 1
+    sleep 12
+  done
   status=$(echo "$out" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("status"))')
   tx=$(echo "$out" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("transactionHash"))')
   [ "$status" = "0x1" ] || { echo "  $key: transaction $tx failed, stopping" >&2; exit 1; }

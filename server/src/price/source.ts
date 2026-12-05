@@ -71,6 +71,14 @@ export function priceOf(source: PriceSource, token: TokenInfo): TokenPrice {
   };
 }
 
+/** False for a token that is listed but has not been given a price yet, like one that was just bridged in. */
+export function hasPrice(source: PriceSource, token: TokenInfo): boolean {
+  return (
+    (token.navFeedId === ZERO_FEED || source.feed(token.navFeedId) !== null) &&
+    (token.fxFeedId === ZERO_FEED || source.feed(token.fxFeedId) !== null)
+  );
+}
+
 export function pricesOf(source: PriceSource, ctx: ChainContext): Map<string, TokenPrice> {
   const prices = new Map<string, TokenPrice>();
   for (const token of ctx.tokens.values()) prices.set(token.address.toLowerCase(), priceOf(source, token));

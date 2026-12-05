@@ -78,9 +78,14 @@ export async function read(asset: BridgedAsset): Promise<Reading> {
 export async function readSeeds(assets: BridgedAsset[]): Promise<Seeds> {
   const seeds: Seeds = { fx: {}, nav: {} };
   for (const asset of assets) {
-    const reading = await read(asset);
-    seeds.nav[reading.symbol] = { value: reading.nav, annualYield: reading.annualYield };
-    if (reading.fx !== null) seeds.fx[reading.currency] = reading.fx;
+    try {
+      const reading = await read(asset);
+      seeds.nav[reading.symbol] = { value: reading.nav, annualYield: reading.annualYield };
+      if (reading.fx !== null) seeds.fx[reading.currency] = reading.fx;
+    } catch (error) {
+      // a source chain that does not answer must not keep the server from starting
+      logger("remote").error(`no starting prices for ${asset.symbol}`, error);
+    }
   }
   return seeds;
 }

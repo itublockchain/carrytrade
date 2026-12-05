@@ -16,7 +16,7 @@ import type { Liquidator } from "../liquidator/liquidator.ts";
 import { logger } from "../log.ts";
 import type { DemoPriceSource } from "../price/demo.ts";
 import type { PricePusher } from "../price/pusher.ts";
-import { priceOf, type PriceSource } from "../price/source.ts";
+import { hasPrice, priceOf, type PriceSource } from "../price/source.ts";
 import { marketView, positionView, yieldOf, type MarketView } from "../views.ts";
 import { explorerRouter } from "./explorer.ts";
 import { rpcRouter } from "./rpc.ts";
@@ -91,9 +91,18 @@ export function createApp(deps: AppDeps): express.Express {
   async function views(): Promise<Map<string, MarketView>> {
     const at = await now();
     const map = new Map<string, MarketView>();
-    for (const row of store.markets()) map.set(row.id, await marketView(ctx, store, source, row, at));
+    for (const row of store.markets()) {
+      // a market whose token was listed after this server started, or has no price yet, is not shown
+      const collateral = ctx.tokens.get(row.collateral.toLowerCase());
+      const debt = ctx.tokens.get(row.debt.toLowerCase());
+      if (!collateral || !debt || !hasPrice(source, collateral) || !hasPrice(source, debt)) continue;
+      map.set(row.id, await marketView(ctx, store, source, row, at));
+    }
     return map;
   }
+
+  /** Tokens that have a price. A token listed moments ago may not have one yet. */
+  const priced = () => [...ctx.tokens.values()].filter((t) => hasPrice(source, t));
 
   function marketJson(m: MarketView) {
     return {
@@ -126,7 +135,7 @@ export function createApp(deps: AppDeps): express.Express {
   /** Signed update packet for the requested tokens, all of them by default. */
   app.get("/price", async (req, res) => {
     const requested = typeof req.query.tokens === "string" && req.query.tokens !== "" ? req.query.tokens.split(",") : null;
-    const tokens = requested ? requested.map((t) => ctx.token(address(t, "token address"))) : [...ctx.tokens.values()];
+    const tokens = requested ? requested.map((t) => ctx.token(address(t, "token address"))) : priced();
     const packet = await source.packet(tokens.map((t) => t.address));
     res.json({
       ...packet,
@@ -169,6 +178,7 @@ export function createApp(deps: AppDeps): express.Express {
     const cards = await Promise.all(
       [...ctx.tokens.values()].map(async (t, i) => {
         const asset = cards_[i]!;
+        if (!hasPrice(source, t)) return null;
         return {
           ...tokenJson(t),
           issuer: asset.issuer,
@@ -182,7 +192,7 @@ export function createApp(deps: AppDeps): express.Express {
         };
       }),
     );
-    res.json(cards);
+    res.json(cards.filter((card) => card !== null));
   });
 
   app.get("/markets", async (_req, res) => {
@@ -329,7 +339,7 @@ export function createApp(deps: AppDeps): express.Express {
 
     demo!.setFx(body.currency, usdPerUnit, feedSource);
     const txHash = await pushed();
-    res.json({ ok: true, txHash, prices: Object.fromEntries([...ctx.tokens.values()].map((t) => [t.address, priceOf(source, t)])) });
+    res.json({ ok: true, txHash, prices: Object.fromEntries(priced().map((t) => [t.address, priceOf(source, t)])) });
   });
 
   /** Sets the fund value or the annual yield of a rate token: { token, value?, annualYield? }. */
@@ -342,7 +352,7 @@ export function createApp(deps: AppDeps): express.Express {
 
     demo!.setNav(body.token, value, annualYield);
     const txHash = await pushed();
-    res.json({ ok: true, txHash, prices: Object.fromEntries([...ctx.tokens.values()].map((t) => [t.address, priceOf(source, t)])) });
+    res.json({ ok: true, txHash, prices: Object.fromEntries(priced().map((t) => [t.address, priceOf(source, t)])) });
   });
 
   /** Runs the liquidator now instead of waiting for its next pass. */
