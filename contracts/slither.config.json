@@ -1,0 +1,4 @@
+{
+  "filter_paths": "lib/|test/|script/|src/mocks/|src/vendor/",
+  "foundry_out_directory": "out"
+}

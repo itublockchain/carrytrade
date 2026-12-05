@@ -17,25 +17,25 @@ struct Pool {
 interface ISwapPool {
     function createPool(address baseToken, address quoteToken, uint16 feeBps, uint16 offHoursFeeBps)
         external
-        returns (bytes32 poolId);
+        returns (bytes32 id);
 
-    function addLiquidity(bytes32 poolId, uint256 baseIn, uint256 quoteIn) external;
+    function addLiquidity(bytes32 id, uint256 baseIn, uint256 quoteIn) external;
 
-    function removeLiquidity(bytes32 poolId, uint256 baseOut, uint256 quoteOut) external;
+    function removeLiquidity(bytes32 id, uint256 baseOut, uint256 quoteOut) external;
 
-    function setPaused(bytes32 poolId, bool paused) external;
+    function setPaused(bytes32 id, bool paused) external;
 
     /// @notice amountOut = amountIn x priceIn / priceOut x (10000 - fee) / 10000
-    function swapExactIn(bytes32 poolId, address tokenIn, uint256 amountIn, uint256 minOut, address to)
+    function swapExactIn(bytes32 id, address tokenIn, uint256 amountIn, uint256 minOut, address to)
         external
         returns (uint256 amountOut);
 
-    function quote(bytes32 poolId, address tokenIn, uint256 amountIn) external view returns (uint256 amountOut);
+    function quote(bytes32 id, address tokenIn, uint256 amountIn) external view returns (uint256 amountOut);
 
     /// @notice Smallest input that returns at least amountOut of tokenOut from swapExactIn.
-    function quoteExactOut(bytes32 poolId, address tokenOut, uint256 amountOut) external view returns (uint256 amountIn);
+    function quoteExactOut(bytes32 id, address tokenOut, uint256 amountOut) external view returns (uint256 amountIn);
 
-    function pools(bytes32 poolId) external view returns (Pool memory);
+    function pools(bytes32 id) external view returns (Pool memory);
 
     /// @notice keccak256(abi.encode(baseToken, quoteToken))
     function poolId(address baseToken, address quoteToken) external pure returns (bytes32);
